@@ -1,0 +1,45 @@
+# Agent guide
+
+Instructions for AI coding agents working in this repository.
+
+## Project
+
+Brain Fried is a tiny native macOS app (Swift, AppKit and SwiftUI, no dependencies): an egg in
+the menu bar that fries when its owner juggles too many apps and agents. Its one
+goal is to make a frying attention impossible to miss.
+
+Before adding anything, ask whether it needs the person to manage it. If so,
+leave it out. The only switch is counting browser tabs, because macOS makes people allow it.
+
+## Code map
+
+| Path | What it does |
+| --- | --- |
+| `Sources/Egg/Pan.swift` | Every cooking rule. No windows, no clock of its own. |
+| `Sources/Egg/Trace.swift` | The last ten minutes of attention, and what pattern they make. |
+| `Sources/Egg/Senses.swift` | Input counts and the front window, without permissions. |
+| `Sources/Egg/Tabs.swift` | Which browser tab is in front, once someone allows it. |
+| `Sources/Egg/Agents.swift` | Counts coding agents that are working, and spots the one you just talked to. |
+| `Sources/Egg/App.swift` | The menu bar egg: listens for app switches, talks back, opens the card. |
+| `Sources/Egg/Card.swift` | The expanded view: the egg in its pan, heat, and the last ten minutes. |
+| `Sources/Egg/Drop.swift` | The window that springs out of the menu bar icon and back. |
+| `Sources/Egg/Art.swift` | The drawings. |
+| `Sources/Egg/Smoke.swift` | The smoke over every screen. |
+
+## Commands
+
+- `./build.sh run` builds and opens `build/Brain Fried.app`.
+- `./build.sh dmg` also packs it into `build/BrainFried.dmg`.
+- `swift test` runs the tests.
+- `./release.sh` signs, notarizes and publishes the version in `App/Info.plist`. Only
+  people with Intellogic's Developer ID certificate can.
+
+## Conventions
+
+- Rules go in `Pan.swift` with a test.
+- **It must cost nothing to leave on.** A calm egg stays under 0.5% of a core. Prefer
+  notifications to polling and Core Animation to timers. Animate only when hot or while the card is open.
+- The smoke must never take the keyboard, block a click, or cover the menu bar, and
+  clicking the egg must always clear it.
+- Everything but tabs works without a macOS permission, and tabs never read a title, an
+  address or a page. No network calls. No dependencies.
