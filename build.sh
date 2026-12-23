@@ -17,7 +17,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$(swift build "$@" --show-bin-path)/Egg" "$app/Contents/MacOS/Brain Fried"
 cp App/Info.plist "$app/Contents/"
 cp App/icon.icns "$app/Contents/Resources/"
-codesign --force --options runtime ${SIGN_AS:+--timestamp} --sign "${SIGN_AS:--}" "$app"
+codesign --force --options runtime --sign - "$app"
 echo "Built $app"
 
 case "$command" in

@@ -31,8 +31,8 @@ leave it out. The only switch is counting browser tabs, because macOS makes peop
 - `./build.sh run` builds and opens `build/Brain Fried.app`.
 - `./build.sh dmg` also packs it into `build/BrainFried.dmg`.
 - `swift test` runs the tests.
-- `./release.sh` signs, notarizes and publishes the version in `App/Info.plist`. Only
-  people with Intellogic's Developer ID certificate can.
+- `./release.sh` signs, notarizes and publishes the version in `App/Info.plist`. It
+  needs an Xcode that is signed in to Intellogic's Apple team.
 
 ## Conventions
 
