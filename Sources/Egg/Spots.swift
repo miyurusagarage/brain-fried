@@ -1,22 +1,30 @@
 import AppKit
 import ApplicationServices
 
-/// Which browser tab is in front. Off until it is asked for, because macOS only allows it
-/// with the Accessibility permission. It can tell that the tab changed, and never looks at
-/// its title, its address or the page. Browsers can be slow to answer, so it asks from
-/// the background.
-actor Tabs {
+/// Which chat or browser tab is in front. macOS only allows it with the Accessibility
+/// permission. Apps can be slow to answer, so it asks from the background.
+///
+/// Claude and Codex name their window after the open chat. That name is turned into a
+/// number at once and never kept. Of a browser it only sees that the tab changed, never
+/// its title, its address or the page.
+actor Spots {
     enum State { case off, waiting, on }
+    enum Kind { case chats, tabs }
 
+    private static let chatty: Set = ["com.anthropic.claudefordesktop", "com.openai.codex"]
     // Firefox slows down once anything looks at its tabs, so it is left alone.
     private static let browsers: Set = [
         "com.apple.Safari", "com.google.Chrome", "com.google.Chrome.beta", "com.google.Chrome.canary",
         "com.brave.Browser", "com.microsoft.edgemac", "com.vivaldi.Vivaldi", "org.chromium.Chromium",
     ]
-    /// A browser that hangs must not take the egg with it.
+    /// An app that hangs must not take the egg with it.
     private static let patience: Float = 0.2
     /// Safari hides its tabs while there is only one, so look again now and then.
     private static let again = 15.0
+
+    /// By a scrambled name, and which one each app last had open.
+    private var chats: [Int: Int32] = [:]
+    private var open: [pid_t: Int32] = [:]
 
     private var numbers: [AXUIElement: Int] = [:]
     private var window: AXUIElement?
@@ -35,10 +43,35 @@ actor Tabs {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
 
-    static func has(_ app: NSRunningApplication) -> Bool { browsers.contains(app.bundleIdentifier ?? "") }
+    static func kind(of app: NSRunningApplication) -> Kind? {
+        let id = app.bundleIdentifier ?? ""
+        return chatty.contains(id) ? .chats : browsers.contains(id) ? .tabs : nil
+    }
+
+    /// A number below zero for the open chat, or 0. `byHand` is whether anyone could have
+    /// switched since the last look. If not, a new name is the same chat, renamed.
+    func chat(in app: pid_t, byHand: Bool) -> Int32 {
+        let element = AXUIElementCreateApplication(app)
+        AXUIElementSetMessagingTimeout(element, Self.patience)
+        guard let window: AXUIElement = Self.read(element, kAXFocusedWindowAttribute),
+            let name: String = Self.read(window, kAXTitleAttribute), !name.isEmpty
+        else { return 0 }
+        return chat(named: name, in: app, byHand: byHand)
+    }
+
+    func chat(named name: String, in app: pid_t, byHand: Bool) -> Int32 {
+        var hasher = Hasher()
+        hasher.combine(app)
+        hasher.combine(name)
+        let scrambled = hasher.finalize()
+        let chat = chats[scrambled] ?? (byHand ? nil : open[app]) ?? -Int32(chats.count + 1)
+        chats[scrambled] = chat
+        open[app] = chat
+        return chat
+    }
 
     /// A number for the front tab that stays the same for as long as the tab is open, or 0.
-    func front(of browser: pid_t, at now: Double) -> Int {
+    func tab(in browser: pid_t, at now: Double) -> Int {
         let app = AXUIElementCreateApplication(browser)
         AXUIElementSetMessagingTimeout(app, Self.patience)
         guard let front: AXUIElement = Self.read(app, kAXFocusedWindowAttribute) else { return 0 }

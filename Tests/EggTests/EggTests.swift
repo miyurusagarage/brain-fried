@@ -2,16 +2,19 @@ import Testing
 
 @testable import Egg
 
-/// Works for a while, moving through `apps` every few seconds.
-private func work(_ apps: [String], every: Int = 1, seconds: Int, agents: Int = 1) -> (pan: Pan, took: Int) {
+/// Works for a while, typing a little in each place in turn.
+private func work(_ places: [Place], every: Int, seconds: Int, keys: Int = 3) -> (pan: Pan, took: Int) {
     var pan = Pan(at: 0)
     for second in 1...seconds {
-        pan.tick(idle: 0, agents: agents, at: Double(second))
-        pan.hop(to: Place(app: apps[second / every % apps.count]), at: Double(second))
+        pan.look(at: places[second / every % places.count], keys: keys, at: Double(second))
+        pan.tick(idle: 0, at: Double(second))
         if pan.fried { return (pan, second) }
     }
     return (pan, seconds)
 }
+
+private func apps(_ count: Int) -> [Place] { (1...count).map { Place(app: "App \($0)", window: $0) } }
+private func chats(_ count: Int) -> [Place] { (1...count).map { Place(app: "Claude", window: 1, agent: -Int32($0)) } }
 
 private var burnt: Pan {
     var pan = Pan(at: 0)
@@ -19,50 +22,57 @@ private var burnt: Pan {
     return pan
 }
 
-@Test func oneAppStaysFresh() {
-    let pan = work(["Editor"], seconds: 1800).pan
+@Test func onePlaceStaysFresh() {
+    let pan = work(apps(1), every: 1, seconds: 1800).pan
     #expect(pan.heat == 0 && pan.isCalm)
 }
 
-@Test func bouncingBetweenTwoAppsIsOneJob() {
-    #expect(work(["Editor", "Browser"], every: 10, seconds: 1800).pan.stage == .fresh)
+@Test func bouncingBetweenTwoIsOneJob() {
+    #expect(work(apps(2), every: 10, seconds: 1800).pan.stage == .fresh)
+    #expect(work(chats(2), every: 10, seconds: 1800).pan.stage == .fresh)
 }
 
-@Test func fiveAppsFryWithinThreeMinutes() {
-    #expect(work(["A", "B", "C", "D", "E"], every: 8, seconds: 180).pan.fried)
+@Test func typingInFiveAppsFriesWithinThreeMinutes() {
+    #expect(work(apps(5), every: 8, seconds: 180).pan.fried)
 }
 
-@Test func agentsSwitchingAppsWhileYouAreAwayIsFree() {
+@Test func moreAgentsAtOnceFryFaster() {
+    let (three, four, five) = (work(chats(3), every: 30, seconds: 7200), work(chats(4), every: 30, seconds: 7200), work(chats(5), every: 30, seconds: 7200))
+    #expect(five.took < four.took && four.took < three.took)
+    #expect((180...480).contains(five.took), "half a minute each: \(five.took) s")
+    #expect(three.took > 1200, "\(three.took) s")
+}
+
+@Test func lookingAroundIsFree() {
+    let pan = work(apps(8) + chats(8), every: 2, seconds: 900, keys: 0).pan
+    #expect(pan.heat == 0 && pan.hops == 0 && pan.inPlay == 0 && pan.agents == 0)
+    // Getting there with a shortcut isn't typing.
+    #expect(work(apps(8), every: 2, seconds: 900, keys: 2).pan.heat == 0)
+}
+
+@Test func aShortAnswerToAnAgentCounts() {
     var pan = Pan(at: 0)
-    for second in 1...60 { pan.hop(to: Place(app: "App \(second)"), idle: 20, at: Double(second)) }
-    #expect(pan.heat == 0 && pan.hops == 0)
-}
-
-@Test func moreAgentsFryFaster() {
-    let apps = ["A", "B", "C", "D"]
-    #expect(work(apps, every: 10, seconds: 3600, agents: 5).took < work(apps, every: 10, seconds: 3600).took)
-}
-
-@Test func onlyMoreThanThreeAgentsKeepThePanWarm() {
-    #expect(work(["Editor"], seconds: 600, agents: 3).pan.heat == 0)
-    let five = work(["Editor"], seconds: 600, agents: 5).pan
-    #expect(five.heat == 24 && five.isCalm)
+    for second in stride(from: 0, to: 120, by: 10) where !pan.fried {
+        pan.look(at: chats(5)[second / 10 % 5], at: Double(second))
+        pan.talk(to: 99, at: Double(second + 2))
+    }
+    #expect(pan.agents == 5 && pan.fried, "whichever process woke, the open chat is known")
 }
 
 @Test func steppingAwayCoolsFasterThanFocus() {
     var focused = Pan(at: 0, heat: 80), away = focused
-    focused.tick(idle: 0, agents: 1, at: 30)
-    away.tick(idle: 20, agents: 1, at: 30)
+    focused.tick(idle: 0, at: 30)
+    away.tick(idle: 20, at: 30)
     #expect(away.heat < focused.heat && focused.heat < 80)
 }
 
 @Test func onlyHandsOffClearsTheSmoke() {
     var pan = burnt
-    pan.tick(idle: 12, agents: 1, at: 12)
+    pan.tick(idle: 12, at: 12)
     #expect(pan.fried)
-    pan.tick(idle: 0, agents: 1, at: 13)
+    pan.tick(idle: 0, at: 13)
     #expect(pan.fried && pan.caught == 13)
-    pan.tick(idle: Pan.handsOff, agents: 1, at: 43)
+    pan.tick(idle: Pan.handsOff, at: 43)
     #expect(!pan.fried && pan.heat == 0)
 }
 
@@ -79,53 +89,141 @@ private var burnt: Pan {
     #expect(!Agents.isAgent("/Applications/Claude.app/Contents/MacOS/Claude"))
 }
 
-@Test func countsWorkingAgentsUntilTheyStop() {
-    var agents = Agents()
-    #expect(agents.sample([1: 10, 2: 10], at: 0) == 0)
-    #expect(agents.sample([1: 11, 2: 10.03], at: 5) == 1)
-    #expect(agents.woken == [1])
-    #expect(agents.sample([1: 11, 2: 10.06], at: 30) == 1, "still counts while a tool runs")
-    #expect(agents.sample([1: 11, 2: 10.09], at: 60) == 0)
+@Test func findsAgentsThatRunOnNodeOrPython() {
+    #expect(Agents.isAgent("/opt/homebrew/bin/node", ("node", "/opt/homebrew/bin/gemini")))
+    #expect(Agents.isAgent("/x/Python.app/Contents/MacOS/Python", ("python3", "/Users/me/.local/bin/aider")))
+    #expect(Agents.isAgent("/opt/homebrew/bin/node", ("node", "/x/node_modules/@google/gemini-cli/dist/index.js")))
+    #expect(Agents.isAgent("/opt/homebrew/bin/node", ("claude", nil)), "some rename themselves")
+    #expect(!Agents.isAgent("/opt/homebrew/bin/node", ("node", "/Users/me/gemini/server.js")))
+    #expect(!Agents.isAgent("/bin/zsh", ("zsh", "/opt/homebrew/bin/gemini")))
 }
+
+@Test func anAgentsSearchToolsAreNotAgents() {
+    #expect(!Agents.isAgent("/Users/me/.local/share/claude/versions/2.1.0", ("ugrep", "pattern")))
+    #expect(Agents.isAgent("/Users/me/.local/share/claude/versions/2.1.0", ("claude", nil)))
+    #expect(Agents.isAgent("/Users/me/.local/share/claude/versions/2.1.0", ("2.1.0", nil)))
+}
+
+/// Feeds an agent's messages and millions of instructions, one sample every five seconds, and
+/// returns how many agents that made each time.
+private func count(
+    _ agents: inout Agents, messages: [Int32]? = nil, millions: [Double]? = nil, inTerminal: Bool = false, writes: Set<Int> = []
+) -> [Int] {
+    var work = Agents.Work(instructions: 0, boss: 1, inTerminal: inTerminal)
+    _ = agents.sample([1: work], at: 0)
+    return (0..<max(messages?.count ?? 0, millions?.count ?? 0)).map { index in
+        work.messages += messages?[index] ?? 0
+        work.instructions += UInt64((millions?[index] ?? 0) * 1e6)
+        if writes.contains(index) { work.written += 4096 }
+        return agents.sample([1: work], at: Double(index + 1) * 5)
+    }
+}
+
+// These numbers were measured on real agents.
+
+@Test func anAgentWaitingForItsModelIsWorking() {
+    var agents = Agents()
+    #expect(count(&agents, messages: [37, 30, 29, 28, 28, 37, 29, 30]) == [0, 0, 1, 1, 1, 1, 1, 1])
+    agents = Agents()
+    #expect(count(&agents, messages: [19, 20, 19, 19, 42, 293]).last == 1, "even when it answers slowly")
+}
+
+@Test func anIdleAgentIsNotWorking() {
+    var agents = Agents()
+    #expect(count(&agents, messages: [21, 15, 13, 15, 16, 16, 12, 15]).allSatisfy { $0 == 0 })
+    agents = Agents()
+    #expect(count(&agents, messages: [11, 17, 20, 12, 13, 17, 12, 16]).allSatisfy { $0 == 0 })
+    agents = Agents()
+    #expect(count(&agents, messages: [3, 5, 5, 0, 18, 63, 3, 4]).allSatisfy { $0 == 0 }, "looking at one wakes it for a moment")
+}
+
+@Test func agentsInATerminalGoByInstructions() {
+    var agents = Agents()
+    let chatter: [Int32] = [88, 84, 92, 90, 88, 84]
+    #expect(count(&agents, messages: chatter, millions: [56, 12, 11, 13, 12, 12], inTerminal: true).allSatisfy { $0 == 0 })
+    agents = Agents()
+    #expect(count(&agents, millions: [169, 66, 105, 66, 66], inTerminal: true).last == 1)
+}
+
+@Test func aTurnCountsFromTheStartAndStopsSoonAfter() {
+    var agents = Agents()
+    #expect(count(&agents, millions: [2, 147], writes: [1]) == [0, 1])
+    #expect(agents.woken == [1])
+    agents = Agents()
+    #expect(count(&agents, messages: [80, 80, 80, 80], millions: [20, 20, 20, 322], writes: [3]).last == 1)
+    #expect(agents.woken.isEmpty, "it was already working")
+    agents = Agents()
+    #expect(count(&agents, messages: [80, 80, 80, 80, 80, 80, 4, 4, 4, 4, 4]).last == 0)
+}
+
+@Test func anAgentAndItsHelpersAreOne() {
+    var agents = Agents()
+    for step in 0...6 {
+        let busy = Agents.Work(instructions: 0, messages: Int32(step * 80), boss: 1)
+        _ = agents.sample([1: .init(instructions: 0, boss: 1), 2: busy, 3: busy], at: Double(step) * 5)
+    }
+    #expect(agents.sample([1: .init(instructions: 0, boss: 1)], at: 35) == 1)
+}
+
+// Without the permission there is only the process that woke up to go by.
 
 @Test func talkingToManyAgentsInOneWindowIsJuggling() {
     var pan = Pan(at: 0)
-    pan.hop(to: Place(app: "Claude", window: 1), at: 0)
-    pan.feed(7, at: 1)
+    pan.look(at: Place(app: "Terminal", window: 1), at: 0)
+    pan.talk(to: 7, at: 1)
     #expect(pan.hops == 0, "the first agent is where you already are")
-    for second in 2...120 where !pan.fried && second % 10 == 0 { pan.feed(Int32(second / 10 % 5 + 1), at: Double(second)) }
+    for second in 2...120 where !pan.fried && second % 10 == 0 { pan.talk(to: Int32(second / 10 % 5 + 1), at: Double(second)) }
     #expect(pan.fried)
 }
 
 @Test func comingBackToAnAgentIsOnePlace() {
     var pan = Pan(at: 0)
-    pan.hop(to: Place(app: "Claude"), at: 0)
-    pan.hop(to: Place(app: "Claude", window: 1), at: 1)
-    pan.feed(7, at: 2)
-    pan.hop(to: Place(app: "Browser", window: 2), at: 10)
-    pan.hop(to: Place(app: "Claude", window: 1), at: 20)
+    pan.look(at: Place(app: "Terminal"), at: 0)
+    pan.look(at: Place(app: "Terminal", window: 1), at: 1)
+    pan.talk(to: 7, at: 2)
+    for (second, place) in [(10.0, Place(app: "Editor", window: 2)), (20, Place(app: "Terminal", window: 1))] {
+        pan.look(at: place, at: second)
+        pan.look(at: place, keys: 9, at: second + 1)
+    }
     #expect(pan.inPlay == 2 && pan.hops == 2 && pan.place?.agent == 7)
 }
 
 @Test func glancesCostMoreThanLeavingLongWork() {
     func leave(after seconds: Double) -> Double {
         var pan = Pan(at: 0)
-        pan.hop(to: Place(app: "A"), at: 0)
-        pan.hop(to: Place(app: "B"), at: 100)
-        pan.hop(to: Place(app: "C"), at: 100 + seconds)
+        for (place, second) in zip(apps(3), [0, 100, 100 + seconds]) {
+            pan.look(at: place, at: second)
+            pan.look(at: place, keys: 9, at: second)
+        }
         return pan.heat
     }
     #expect(leave(after: 3) > leave(after: 30) && leave(after: 30) > leave(after: 90))
 }
 
+@Test func aRenamedChatIsTheSameChat() async {
+    let spots = Spots()
+    let new = await spots.chat(named: "New chat", in: 1, byHand: true)
+    let named = await spots.chat(named: "Fix the login", in: 1, byHand: false)
+    let other = await spots.chat(named: "Write the docs", in: 1, byHand: true)
+    let back = await spots.chat(named: "Fix the login", in: 1, byHand: true)
+    let elsewhere = await spots.chat(named: "Fix the login", in: 2, byHand: true)
+    #expect(new < 0 && new == named && back == named)
+    #expect(Set([named, other, elsewhere]).count == 3)
+}
+
+@Test func aMessageIsNotASwitch() {
+    #expect(Hands(clicks: 1).couldSwitch && Hands(keys: 1).couldSwitch)
+    #expect(!Hands(keys: 30).couldSwitch && !Hands(scrolls: 9).couldSwitch)
+}
+
 @Test func stayingPutCoolsFasterOverTime() {
     var pan = Pan(at: 0, heat: 90)
-    pan.hop(to: Place(app: "A"), at: 0)
-    pan.tick(idle: 0, agents: 0, at: 10)
+    pan.look(at: Place(app: "A"), at: 0)
+    pan.tick(idle: 0, at: 10)
     let early = 90 - pan.heat
-    pan.tick(idle: 0, agents: 0, at: 60)
+    pan.tick(idle: 0, at: 60)
     let before = pan.heat
-    pan.tick(idle: 0, agents: 0, at: 70)
+    pan.tick(idle: 0, at: 70)
     #expect(before - pan.heat > early)
 }
 
@@ -133,13 +231,9 @@ private var burnt: Pan {
 private func trace(_ places: [Place], hands: Hands, seconds: Int = 300, every: Int = 10) -> (name: String, detail: String) {
     var (pan, trace) = (Pan(at: 0), Trace(at: 0))
     for second in stride(from: 0, to: seconds, by: 5) {
-        let place = places[second / every % places.count]
-        if place.agent == 0 { pan.hop(to: place, at: Double(second)) } else {
-            pan.hop(to: Place(app: place.app, window: place.window), at: Double(second))
-            pan.feed(place.agent, at: Double(second))
-        }
+        pan.look(at: places[second / every % places.count], keys: hands.keys, at: Double(second))
         trace.add(pan.place, hands, at: Double(second))
-        pan.tick(idle: 0, agents: 1, at: Double(second))
+        pan.tick(idle: 0, at: Double(second))
     }
     return trace.pattern(pan, at: Double(seconds))
 }
@@ -147,12 +241,13 @@ private func trace(_ places: [Place], hands: Hands, seconds: Int = 300, every: I
 @Test func readsThePattern() {
     let (typing, scrolling) = (Hands(keys: 12), Hands(scrolls: 80))
     let (editor, browser) = (Place(app: "Editor", window: 1), Place(app: "Browser", window: 2))
-    #expect(trace([editor], hands: typing) == ("In the zone", "5 min"))
+    #expect(trace([editor], hands: typing).name == "In the zone")
     #expect(trace([browser], hands: scrolling).name == "Just scrolling")
     #expect(trace([editor], hands: Hands()).name == "On one thing")
     #expect(trace([editor, browser], hands: typing).name == "Browser ⇄ Editor")
-    #expect(trace(["A", "B", "C"].map { Place(app: $0, window: 3) }, hands: typing, seconds: 60).name == "All over the place")
-    #expect(trace((1...4).map { Place(app: "Claude", window: 1, agent: $0) }, hands: typing, every: 30).name == "Feeding 4 agents")
+    #expect(trace(apps(3), hands: typing, seconds: 60).name == "All over the place")
+    #expect(trace(chats(4), hands: typing, every: 30).name == "Talking to 4 agents")
+    #expect(trace(apps(6), hands: Hands(clicks: 1)).name == "Just looking around")
 }
 
 @Test func theTraceKeepsTenMinutes() {
@@ -164,35 +259,27 @@ private func trace(_ places: [Place], hands: Hands, seconds: Int = 300, every: I
     #expect(trace.slices.count == Trace.count && trace.shares.isEmpty)
 }
 
-/// Moves between tabs of one window every ten seconds.
-private func browse(_ tabs: Int, seconds: Int = 120) -> Pan {
-    var pan = Pan(at: 0)
-    for second in stride(from: 0, to: seconds, by: 10) {
-        pan.hop(to: Place(app: "Browser", window: 1, tab: second / 10 % tabs + 1), at: Double(second))
-        pan.tick(idle: 0, agents: 1, at: Double(second))
-    }
-    return pan
-}
+private func tabs(_ count: Int) -> [Place] { (1...count).map { Place(app: "Browser", window: 1, tab: $0) } }
 
 @Test func tabsCookLessThanAppsButTheyCook() {
-    #expect(browse(2).heat == 0, "two tabs is one job")
-    let tabs = browse(6).heat
-    let apps = work(["A", "B", "C", "D", "E", "F"], every: 10, seconds: 60).pan.heat
-    #expect(tabs > 0 && tabs < apps)
+    #expect(work(tabs(2), every: 10, seconds: 120).pan.stage == .fresh, "two tabs is one job")
+    let few = work(tabs(6), every: 10, seconds: 60).pan.heat
+    #expect(few > 0 && few < work(apps(6), every: 10, seconds: 60).pan.heat)
 }
 
 @Test func aTabThatCannotBeSeenIsStillThere() {
     var pan = Pan(at: 0)
-    pan.hop(to: Place(app: "Browser", window: 1), at: 0)
-    pan.hop(to: Place(app: "Browser", window: 1, tab: 4), at: 5)
-    pan.hop(to: Place(app: "Browser", window: 1), at: 10)
-    #expect(pan.hops == 0 && pan.place?.tab == 4)
-    pan.hop(to: Place(app: "Editor", window: 2), at: 20)
-    pan.hop(to: Place(app: "Browser", window: 1), at: 30)
-    #expect(pan.inPlay == 2 && pan.place?.tab == 4)
+    let browser = Place(app: "Browser", window: 1)
+    pan.look(at: browser, at: 0)
+    pan.look(at: browser, keys: 9, at: 1)
+    pan.look(at: Place(app: "Browser", window: 1, tab: 4), at: 5)
+    pan.look(at: browser, keys: 9, at: 10)
+    #expect(pan.hops == 0 && pan.inPlay == 1 && pan.place?.tab == 4)
+    pan.look(at: Place(app: "Editor", window: 2), at: 20)
+    pan.look(at: browser, at: 30)
+    #expect(pan.place?.tab == 4)
 }
 
 @Test func readsTabHopping() {
-    let tabs = (1...4).map { Place(app: "Browser", window: 1, tab: $0) }
-    #expect(trace(tabs, hands: Hands(clicks: 1), seconds: 120).name == "Tab hopping")
+    #expect(trace(tabs(4), hands: Hands(keys: 9), seconds: 120).name == "Tab hopping")
 }

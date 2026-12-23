@@ -5,6 +5,7 @@ struct Place: Hashable {
     let app: String
     var window = 0
     var tab = 0
+    /// Its process, or below zero, a chat with one.
     var agent: Int32 = 0
 
     /// The same place, now known in more detail.
@@ -25,6 +26,10 @@ struct Hands: Equatable {
     var effort: Double {
         min(1, max(Double(keys) / 30, min(0.55, Double(clicks) / 10), min(0.45, Double(scrolls) / 300))).squareRoot()
     }
+
+    /// Whether this could have been going to another chat: a click or a shortcut. A lot of
+    /// typing is a message, and a chat often gets its name right after the first one.
+    var couldSwitch: Bool { clicks > 0 || (1..<5).contains(keys) }
 
     static func + (a: Hands, b: Hands) -> Hands {
         Hands(keys: a.keys + b.keys, clicks: a.clicks + b.clicks, scrolls: a.scrolls + b.scrolls)
@@ -65,9 +70,6 @@ struct Trace {
         slices[end].places.append(place)
     }
 
-    /// Agents talked to in the last ten minutes.
-    var agentsFed: Int { Set(slices.flatMap(\.places).map(\.agent)).subtracting([0]).count }
-
     /// Apps and the seconds spent in each, longest first.
     var shares: [(app: String, seconds: Double)] {
         Dictionary(grouping: slices.compactMap(\.place), by: \.app)
@@ -85,7 +87,7 @@ struct Trace {
         let scrolled = last.count { $0.hands.scrolls >= 30 }
 
         if pan.idle >= 60 { return ("Hands off", Self.short(pan.idle)) }
-        if agentsFed >= 3 { return ("Feeding \(agentsFed) agents", jumps > 0 ? jumped : "in 10 min") }
+        if pan.agents >= 3 { return ("Talking to \(pan.agents) agents", jumps > 0 ? jumped : "in 10 min") }
         if jumps >= 4 {
             let places = Set(last.flatMap(\.places))
             let apps = Set(places.map(\.app)).sorted()
@@ -93,6 +95,7 @@ struct Trace {
             return (apps.count == 1 && places.allSatisfy { $0.tab != 0 } ? "Tab hopping" : "All over the place", jumped)
         }
         if jumps >= 2 { return ("A bit restless", jumped) }
+        if jumps == 0, Set(last.flatMap(\.places)).count >= 5 { return ("Just looking around", "free") }
         if typed >= 6 { return ("In the zone", stay) }
         if scrolled >= 6, typed <= 2 { return ("Just scrolling", stay) }
         return ("On one thing", stay)

@@ -9,7 +9,7 @@ the menu bar that fries when its owner juggles too many apps and agents. Its one
 goal is to make a frying attention impossible to miss.
 
 Before adding anything, ask whether it needs the person to manage it. If so,
-leave it out. The only switch is counting browser tabs, because macOS makes people allow it.
+leave it out. The only switch is telling chats and tabs apart, because macOS makes people allow it.
 
 ## Code map
 
@@ -18,7 +18,7 @@ leave it out. The only switch is counting browser tabs, because macOS makes peop
 | `Sources/Egg/Pan.swift` | Every cooking rule. No windows, no clock of its own. |
 | `Sources/Egg/Trace.swift` | The last ten minutes of attention, and what pattern they make. |
 | `Sources/Egg/Senses.swift` | Input counts and the front window, without permissions. |
-| `Sources/Egg/Tabs.swift` | Which browser tab is in front, once someone allows it. |
+| `Sources/Egg/Spots.swift` | Which chat or browser tab is in front, once someone allows it. |
 | `Sources/Egg/Agents.swift` | Counts coding agents that are working, and spots the one you just talked to. |
 | `Sources/Egg/App.swift` | The menu bar egg: listens for app switches, talks back, opens the card. |
 | `Sources/Egg/Card.swift` | The expanded view: the egg in its pan, heat, and the last ten minutes. |
@@ -37,9 +37,12 @@ leave it out. The only switch is counting browser tabs, because macOS makes peop
 ## Conventions
 
 - Rules go in `Pan.swift` with a test.
+- **Only hands make heat:** typing in different places and talking to different agents. An
+  agent working on its own, or just looking around, never does.
 - **It must cost nothing to leave on.** A calm egg stays under 0.5% of a core. Prefer
   notifications to polling and Core Animation to timers. Animate only when hot or while the card is open.
 - The smoke must never take the keyboard, block a click, or cover the menu bar, and
   clicking the egg must always clear it.
-- Everything but tabs works without a macOS permission, and tabs never read a title, an
-  address or a page. No network calls. No dependencies.
+- Everything but telling chats and tabs apart works without a macOS permission. The only text
+  ever read is the window title of an agent app, and only its hash is kept. Never read a
+  tab's title, an address, a page or a message. No network calls. No dependencies.

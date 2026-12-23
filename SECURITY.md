@@ -14,7 +14,7 @@ to acknowledge reports within three working days.
 ## Scope
 
 In scope: anything that lets another app or web content read what Brain Fried
-observes (app names, tab switches, input counts, agent activity), or run code in it.
+observes (app names, chat and tab switches, input counts, agent activity), or run code in it.
 
 Out of scope: issues that require an already compromised machine or user
 account.

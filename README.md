@@ -10,7 +10,7 @@
 An egg sits in your Mac's menu bar. The egg is your attention. There is nothing
 to fill in and nothing to manage. It watches how you work, and it cooks.
 
-<p align="center"><img src="App/card.png" width="300" alt="A worried egg in a pan, above a chart of the last ten minutes"></p>
+<p align="center"><img src="App/card.png" width="300" alt="A worried egg in a pan over five flames, above a chart of the last ten minutes"></p>
 
 ## Install
 
@@ -24,11 +24,13 @@ It needs macOS 14 or later.
 
 | | |
 | --- | --- |
-| **Hopping around** | Between apps, windows, or agents you're talking to. Two is one job. Five in two minutes is a stir-fry. An agent switching apps while your hands are off doesn't count. |
-| **Tab hopping** | If you turn it on. A tab costs about a third of an app. |
-| **Glancing** | Leaving after a few seconds costs more than leaving something you stuck with. |
-| **Agents at work** | One flame each. Every flame makes a hop hotter, and past three the pan never goes cold. |
+| **Typing all over the place** | Apps, windows, chats with agents. Two is one job. Five in two minutes is a stir-fry. |
+| **Talking to many agents** | Each chat is its own place, even in one window. |
+| **Glancing** | A few seconds somewhere costs more than sticking with it. |
 | **Poking it** | Ow. |
+
+**What doesn't:** looking around, and agents working on their own. Run twenty if you like.
+It only cooks when you talk to them. A browser tab costs about a third of an app.
 
 Stay in one place and it cools, faster the longer you stay. Step away and it cools
 faster still.
@@ -48,9 +50,9 @@ ten minutes: tall bars are busy hands, colours are where they were. One long blo
 focus. Confetti is not. Click anywhere else, or press Esc, and it hops back.
 Hold ⌘ and drag to move it along the menu bar.
 
-**Browser tabs** count once you press **Count tabs**, which shows up after you use a
-browser. macOS then asks for Accessibility. Works with Safari, Chrome, Edge, Brave and
-Vivaldi.
+**Telling chats apart** needs Accessibility, and macOS asks for it the first time. It works
+in Claude and Codex, and for tabs in Safari, Chrome, Edge, Brave and Vivaldi. Without it
+the egg guesses who you are talking to from which agent wakes up.
 
 ## Build it
 
@@ -67,13 +69,15 @@ one CPU core.
 
 It reads which app and window are in front, how many keys, clicks and scrolls you
 make (never which keys), and how busy known agent processes are (Claude Code, Codex,
-Gemini, OpenCode, Aider, Amp, Cursor). That needs no permissions, and none of it says
-what you type or what is on screen.
+Gemini, OpenCode, Aider, Amp, Cursor). To find the ones that run on Node or Python, it
+looks at which script was started. That needs no permissions, and none of it says what you
+type or what is on screen.
 
-Counting tabs needs Accessibility, so it is off until you ask for it. It sees that the tab
-changed, and never reads its title, its address or the page.
+With Accessibility it also reads the title of the Claude or Codex window, which is the name
+of the open chat. It turns that into a number at once and forgets the name. In a browser it
+sees that the tab changed, and never reads its title, its address or the page.
 
-All of that stays in memory. Only today's burnt count, the tabs switch and the egg's
+All of that stays in memory. Only today's burnt count, the chats switch and the egg's
 place in the menu bar are saved. No network.
 
 ## Contributing

@@ -83,7 +83,7 @@ private final class SmokeScreen {
         level(pan.haze, fried: pan.fried)
         guard pan.fried else { return blame = nil }
         // Fixed at the moment of frying, so it doesn't change mid-sentence.
-        let cause = blame ?? (pan.agents >= 3 ? "on \(pan.agents) agents." : pan.hops >= 3 ? "on \(pan.hops) app switches." : "on being poked.")
+        let cause = blame ?? (pan.agents >= 3 ? "on \(pan.agents) agents." : pan.hops >= 3 ? "on \(pan.hops) switches." : "on being poked.")
         blame = cause
         title.stringValue = "This is your brain\n\(cause)"
         order.stringValue = now - pan.caught < 3 ? "I saw that." : "Hands off everything."

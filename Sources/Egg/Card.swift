@@ -8,7 +8,9 @@ final class Kitchen {
     var trace = Trace(at: 0)
     var pattern = (name: "", detail: "")
     var looks: [String: AppLook] = [:]
-    var tabs = Tabs.State.off
+    var spots = Spots.State.off
+    /// Agents at work, whether or not anyone is talking to them.
+    var working = 0
     /// Something the egg just said, in place of its state.
     var line: String?
     var pokes = 0
@@ -18,7 +20,7 @@ final class Kitchen {
 struct AppLook {
     let icon: NSImage
     let tint: NSColor
-    var hasTabs = false
+    var hasSpots = false
 }
 
 /// The expanded view: the egg leaps out of the menu bar and lands in its pan.
@@ -29,7 +31,7 @@ struct Card: View {
     let landing: Landing
     let motion: Drop.Motion
     let onPoke: () -> Void
-    let onTabs: () -> Void
+    let onSpots: () -> Void
     let onQuit: () -> Void
 
     @State private var landed = 0
@@ -87,7 +89,7 @@ struct Card: View {
     private var card: some View {
         ZStack(alignment: .top) {
             Glass(heat: pan.heat / 100)
-            Stove(agents: pan.agents, stage: pan.stage)
+            Stove(jobs: pan.inPlay, stage: pan.stage)
                 .offset(y: isOpen ? 2 : 46)
                 .rotationEffect(.degrees(isOpen ? 0 : 10))
                 .animation(.spring(response: 0.4, dampingFraction: 0.66).delay(isOpen ? 0.05 : 0), value: isOpen)
@@ -123,7 +125,7 @@ struct Card: View {
                 .help("Burnt today")
             }
             Spacer()
-            if kitchen.tabs != .off || kitchen.trace.shares.contains(where: { kitchen.looks[$0.app]?.hasTabs == true }) { tabs }
+            if kitchen.spots != .off || kitchen.trace.shares.contains(where: { kitchen.looks[$0.app]?.hasSpots == true }) { spots }
             Button(action: onQuit) { Image(systemName: "power") }
                 .buttonStyle(RoundButton())
                 .help("Quit")
@@ -133,17 +135,17 @@ struct Card: View {
     }
 
     /// Says what it does until it is on, then it is only a light.
-    private var tabs: some View {
-        Button(action: onTabs) {
+    private var spots: some View {
+        Button(action: onSpots) {
             HStack(spacing: 5) {
                 Image(systemName: "square.on.square")
-                if kitchen.tabs != .on { Text(kitchen.tabs == .off ? "Count tabs" : "Allow in Settings").fixedSize() }
+                if kitchen.spots != .on { Text(kitchen.spots == .off ? "Tell chats apart" : "Allow in Settings").fixedSize() }
             }
-            .foregroundStyle(kitchen.tabs == .off ? AnyShapeStyle(.foreground) : AnyShapeStyle(kitchen.tabs == .on ? .yellow : .orange))
+            .foregroundStyle(kitchen.spots == .off ? AnyShapeStyle(.foreground) : AnyShapeStyle(kitchen.spots == .on ? .yellow : .orange))
         }
         .buttonStyle(RoundButton())
-        .help(kitchen.tabs == .on ? "Browser tabs count" : "Make browser tabs count. Needs Accessibility, and never reads the page.")
-        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: kitchen.tabs)
+        .help(kitchen.spots == .on ? "Each chat and browser tab counts" : "Count each chat and browser tab. Needs Accessibility, and never reads what is in them.")
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: kitchen.spots)
     }
 }
 
@@ -186,12 +188,12 @@ private struct Egg: View {
 }
 
 private struct Stove: View {
-    let agents: Int
+    let jobs: Int
     let stage: Pan.Stage
 
     var body: some View {
         ZStack(alignment: .top) {
-            Flames(count: min(6, agents), height: 27)
+            Flames(count: min(6, jobs), height: 27)
                 .offset(x: -10 * Art.scale, y: 172 * Art.scale - 27)
             Image(nsImage: Art.pan)
             if stage >= .sizzling { Steam(thick: stage >= .crispy).transition(.opacity) }
@@ -201,14 +203,13 @@ private struct Stove: View {
     }
 }
 
-/// One flame per working agent.
+/// One flame for each thing being worked on.
 private struct Flames: View {
     let count: Int
     let height: Double
-    var still = false
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: wobble, paused: still || count == 0)) { time in
+        TimelineView(.animation(minimumInterval: wobble, paused: count == 0)) { time in
             let t = time.date.timeIntervalSinceReferenceDate
             HStack(spacing: height * 0.02) {
                 ForEach(0..<count, id: \.self) { i in
@@ -337,7 +338,7 @@ private struct Attention: View {
 
     private var legend: some View {
         HStack(spacing: 11) {
-            ForEach(kitchen.trace.shares.prefix(kitchen.pan.agents > 0 ? 3 : 4), id: \.app) { app, seconds in
+            ForEach(kitchen.trace.shares.prefix(kitchen.working > 0 ? 3 : 4), id: \.app) { app, seconds in
                 HStack(spacing: 5) {
                     if let look = kitchen.looks[app] {
                         Image(nsImage: look.icon).resizable().frame(width: 20, height: 20)
@@ -349,13 +350,13 @@ private struct Attention: View {
                 .transition(.scale.combined(with: .opacity))
             }
             Spacer(minLength: 0)
-            if kitchen.pan.agents > 0 {
-                HStack(spacing: 4) {
-                    Flames(count: 1, height: 14, still: true)
-                    Text("\(kitchen.pan.agents) agent\(kitchen.pan.agents == 1 ? "" : "s")")
-                        .contentTransition(.numericText(value: Double(kitchen.pan.agents)))
+            if kitchen.working > 0 {
+                HStack(spacing: 5) {
+                    Circle().fill(.green).frame(width: 6, height: 6)
+                    Text("\(kitchen.working) working").fixedSize()
+                        .contentTransition(.numericText(value: Double(kitchen.working)))
                 }
-                .foregroundStyle(.primary)
+                .help("Agents at work. They only cook the egg when you talk to them.")
                 .transition(.scale.combined(with: .opacity))
             }
         }
@@ -363,7 +364,7 @@ private struct Attention: View {
         .foregroundStyle(.secondary)
         .frame(height: 20)
         .animation(.spring(response: 0.4, dampingFraction: 0.75), value: kitchen.trace.shares.map(\.app))
-        .animation(.spring(response: 0.4, dampingFraction: 0.75), value: kitchen.pan.agents)
+        .animation(.spring(response: 0.4, dampingFraction: 0.75), value: kitchen.working)
     }
 
     /// Each app has a colour, and each window, tab or agent in it a lighter shade.
