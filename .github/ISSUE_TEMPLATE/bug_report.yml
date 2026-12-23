@@ -23,6 +23,6 @@ body:
     id: version
     attributes:
       label: Brain Fried version and macOS version
-      placeholder: Brain Fried 1.0.1, macOS 15.2
+      placeholder: Brain Fried 1.0.2, macOS 15.2
     validations:
       required: true

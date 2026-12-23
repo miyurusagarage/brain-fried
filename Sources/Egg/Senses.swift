@@ -31,4 +31,17 @@ struct Senses {
         }
         return 0
     }
+
+    /// Where an app's biggest window is, if it is on screen.
+    static func frame(of bundle: String) -> CGRect? {
+        let ids = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).map(\.processIdentifier)
+        guard !ids.isEmpty, let top = NSScreen.screens.first?.frame.maxY else { return nil }
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[CFString: Any]] ?? []
+        let frames = list.filter { ids.contains($0[kCGWindowOwnerPID] as? pid_t ?? 0) }.compactMap {
+            ($0[kCGWindowBounds] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
+        }
+        guard let frame = frames.max(by: { $0.width * $0.height < $1.width * $1.height }), frame.height >= 100 else { return nil }
+        // That was measured from the top.
+        return CGRect(x: frame.minX, y: top - frame.maxY, width: frame.width, height: frame.height)
+    }
 }

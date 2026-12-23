@@ -22,12 +22,14 @@ enum Art {
 
     /// Just the egg, for the menu bar. The face is drawn bigger so it still reads, and
     /// the outline keeps it clear of both light and dark bars.
-    static func icon(_ t: Double, _ stage: Pan.Stage, lean: Int) -> NSImage {
+    /// The dot means it needs something.
+    static func icon(_ t: Double, _ stage: Pan.Stage, lean: Int, dot: Bool = false) -> NSImage {
         image("""
             <g transform="rotate(\(lean * 7) 101 112)">
             <path d="\(whiteShape)" fill="none" stroke="\(t > 0.7 ? "#fff" : "#000")" stroke-opacity=".35" stroke-width="\(8 + t * 4)"/>
             \(whitePart(t))
             <g transform="translate(-28 -28) scale(1.27)">\(yolkPart(t, stage, line: 3.4))</g></g>
+            \(dot ? "<circle cx='151' cy='71' r='15' fill='#ff3b30' stroke='#fff' stroke-width='4'/>" : "")
             """, canvas: CGRect(x: 36, y: 54, width: 132, height: 80), scale: iconScale)
     }
 

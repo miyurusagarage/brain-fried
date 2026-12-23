@@ -6,15 +6,16 @@ final class App: NSObject, NSApplicationDelegate {
     private static let calm = 5.0
     private static let quiet = 12.0
     // Locking the screen is not a hop.
-    private static let notApps: Set = ["com.apple.loginwindow", "com.apple.ScreenSaver.Engine", "com.apple.UserNotificationCenter"]
+    private static let notApps: Set = ["com.apple.loginwindow", "com.apple.ScreenSaver.Engine", "com.apple.UserNotificationCenter", Guide.dialog]
 
     private var pan = Pan(at: App.now)
     private var trace = Trace(at: App.now)
     private var senses = Senses()
     private let spots = Spots()
-    /// Waiting for a yes in System Settings, and whether macOS has asked for it in this run.
+    /// Waiting for a yes in System Settings, since when, and whether the way there has opened.
     private var isWaiting = false
-    private var asked = false
+    private var asking = -Double.infinity
+    private var isShown = false
     private var front: NSRunningApplication?
     /// The last app used that has chats. They get their names after a while, in front or not.
     private var chatty: NSRunningApplication?
@@ -28,6 +29,7 @@ final class App: NSObject, NSApplicationDelegate {
     private let kitchen = Kitchen()
     private let card = Drop()
     private let speech = Drop()
+    private let guide = Guide()
     private var spoken: Timer?
     private let saved = UserDefaults.standard
 
@@ -48,8 +50,11 @@ final class App: NSObject, NSApplicationDelegate {
         if let app = NSWorkspace.shared.frontmostApplication { hop(to: app) }
         if spotState == .waiting {
             isWaiting = true
-            // Once ever. After that it is up to them to press the button.
-            if !saved.bool(forKey: "asked") { ask() }
+            // The card says hello and asks, once ever. After that there is only the dot.
+            // The icon needs a moment to find its place in the menu bar.
+            if !saved.bool(forKey: "met") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.open(byHand: false) }
+            }
         }
         tick()
     }
@@ -110,8 +115,9 @@ final class App: NSObject, NSApplicationDelegate {
         }
         if isWaiting, Spots.allowed {
             isWaiting = false
-            say("I can tell chats apart now.")
+            say("Got it. Now I’ll notice.")
         }
+        coach()
         if now - sampled >= Self.calm - 0.5 {
             working = agents.working(at: now)
             sampled = now
@@ -128,7 +134,7 @@ final class App: NSObject, NSApplicationDelegate {
         change { $0.tick(idle: idle, at: now) }
 
         timer?.invalidate()
-        let wait = pan.isCalm && !card.isOpen ? Self.calm : 1
+        let wait = isAsking ? 0.5 : pan.isCalm && !card.isOpen ? Self.calm : 1
         let next = Timer(timeInterval: wait, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
@@ -175,11 +181,12 @@ final class App: NSObject, NSApplicationDelegate {
         }
         // It fidgets once a second when it is hot, and holds still when it is not.
         let lean = pan.stage == .sizzling || pan.stage == .crispy ? (leaning ? 1 : -1) : 0
-        let look = [Int(pan.heat / 2), pan.stage.rawValue, lean]
+        let dot = spotState == .waiting
+        let look = [Int(pan.heat / 2), pan.stage.rawValue, lean, dot ? 1 : 0]
         guard look != icon else { return }
         icon = look
-        item.button?.image = Art.icon(pan.heat / 100, pan.stage, lean: lean)
-        item.button?.setAccessibilityLabel("Egg, \(pan.stage)")
+        item.button?.image = Art.icon(pan.heat / 100, pan.stage, lean: lean, dot: dot)
+        item.button?.setAccessibilityLabel("Egg, \(pan.stage)" + (dot ? ", needs your help" : ""))
     }
 
     /// In the card if it is open, else in a bubble under the icon.
@@ -237,7 +244,10 @@ final class App: NSObject, NSApplicationDelegate {
         case .waiting:
             // Out of the way of the question.
             shut()
-            if asked { Spots.openSettings() } else { ask() }
+            isWaiting = true
+            asking = Self.now
+            isShown = false
+            Spots.ask()
         case .off:
             saved.set(false, forKey: "spotsOff")
             isWaiting = true
@@ -245,10 +255,36 @@ final class App: NSObject, NSApplicationDelegate {
         tick()
     }
 
-    private func ask() {
-        asked = true
-        saved.set(true, forKey: "asked")
-        Spots.ask()
+    private func skipSpots() {
+        saved.set(true, forKey: "spotsOff")
+        isWaiting = false
+        say("Fine. I’ll guess.")
+        tick()
+    }
+
+    /// Nobody takes longer than this to find a switch, and it must not hang around.
+    private var isAsking: Bool { isWaiting && Self.now - asking < 180 }
+
+    /// Points at the thing to press, for as long as it is in front.
+    private func coach() {
+        guard isAsking else { return guide.close() }
+        let front = NSWorkspace.shared.frontmostApplication
+        // The password window is not an app of its own.
+        let isThere = front?.bundleIdentifier == Guide.settings || front?.activationPolicy != .regular
+        if let dialog = Senses.frame(of: Guide.dialog) {
+            isShown = true
+            guide.show(.question, beside: dialog)
+        } else if isThere, let settings = Senses.frame(of: Guide.settings) {
+            isShown = true
+            guide.show(.list, beside: settings)
+        } else {
+            guide.close()
+            // macOS does not always ask twice, so go straight to the switch.
+            if !isShown, Self.now - asking > 2 {
+                isShown = true
+                Spots.openSettings()
+            }
+        }
     }
 
     // MARK: The menu bar
@@ -258,16 +294,24 @@ final class App: NSObject, NSApplicationDelegate {
         if pan.fried { return poke() }
         // The same click may already have closed it from outside.
         if card.isOpen || Self.now - closed < 0.3 { return shut() }
-        guard let icon = item.button?.window?.frame else { return }
+        open(byHand: true)
+    }
+
+    private func open(byHand: Bool) {
+        guard !card.isOpen, !pan.fried, let icon = item.button?.window?.frame else { return }
         opened = Self.now
         speech.close()
         kitchen.line = nil
         card.open(Card.size, from: icon) { landing, motion in
             Card(
                 kitchen: kitchen, landing: landing, motion: motion, onPoke: { [weak self] in self?.poke() },
-                onSpots: { [weak self] in self?.pressSpots() }, onQuit: { NSApp.terminate(nil) })
+                onSpots: { [weak self] in self?.pressSpots() }, onSkip: { [weak self] in self?.skipSpots() },
+                onQuit: { NSApp.terminate(nil) })
         }
-        card.takeKeys { [weak self] in self?.shut() }
+        guard card.isOpen else { return }
+        saved.set(true, forKey: "met")
+        // Never while they are typing somewhere else.
+        if byHand { card.takeKeys { [weak self] in self?.shut() } }
         let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown]
         watchers = [
             NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in

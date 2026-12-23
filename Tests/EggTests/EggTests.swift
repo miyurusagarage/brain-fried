@@ -1,3 +1,4 @@
+import CoreGraphics
 import Testing
 
 @testable import Egg
@@ -282,4 +283,20 @@ private func tabs(_ count: Int) -> [Place] { (1...count).map { Place(app: "Brows
 
 @Test func readsTabHopping() {
     #expect(trace(tabs(4), hands: Hands(keys: 9), seconds: 120).name == "Tab hopping")
+}
+
+@MainActor
+@Test func theGuideStaysOffTheWindowItPointsAt() {
+    let screen = CGRect(x: 0, y: 60, width: 1440, height: 800)
+    func spot(_ x: Double, _ y: Double, _ width: Double, _ height: Double) -> CGRect {
+        CGRect(origin: Guide.spot(beside: CGRect(x: x, y: y, width: width, height: height), in: screen), size: Guide.size)
+    }
+    // Room below, then to the right, then to the left.
+    #expect(spot(400, 300, 700, 500).maxY < 300)
+    #expect(spot(200, 80, 700, 700).minX > 900)
+    #expect(spot(700, 80, 700, 700).maxX < 700)
+    // Nowhere left, or hanging off an edge: at least all of it shows.
+    #expect(screen.contains(spot(0, 60, 1440, 800)))
+    #expect(screen.contains(spot(-300, 300, 700, 500)))
+    #expect(screen.contains(spot(900, -200, 700, 700)))
 }

@@ -50,9 +50,14 @@ ten minutes: tall bars are busy hands, colours are where they were. One long blo
 focus. Confetti is not. Click anywhere else, or press Esc, and it hops back.
 Hold ⌘ and drag to move it along the menu bar.
 
-**Telling chats apart** needs Accessibility, and macOS asks for it the first time. It works
-in Claude and Codex, and for tabs in Safari, Chrome, Edge, Brave and Vivaldi. Without it
-the egg guesses who you are talking to from which agent wakes up.
+**Telling chats apart** needs one yes from you. The egg asks the first time you open it:
+press **Turn it on** and it shows you which button to press and which switch to flip. Your
+Mac calls this Accessibility, and says it lets an app "control this computer". The egg only
+looks at which chat is open. A red dot on the egg means it is still waiting for an answer,
+and **Not now** makes it stop asking.
+
+It works in Claude and Codex, and for tabs in Safari, Chrome, Edge, Brave and Vivaldi.
+Without it the egg guesses who you are talking to from which agent wakes up.
 
 ## Build it
 
@@ -77,8 +82,8 @@ With Accessibility it also reads the title of the Claude or Codex window, which 
 of the open chat. It turns that into a number at once and forgets the name. In a browser it
 sees that the tab changed, and never reads its title, its address or the page.
 
-All of that stays in memory. Only today's burnt count, the chats switch and the egg's
-place in the menu bar are saved. No network.
+All of that stays in memory. Only today's burnt count, your answer about chats, that the
+egg has said hello, and its place in the menu bar are saved. No network.
 
 ## Contributing
 

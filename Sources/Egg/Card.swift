@@ -32,6 +32,7 @@ struct Card: View {
     let motion: Drop.Motion
     let onPoke: () -> Void
     let onSpots: () -> Void
+    let onSkip: () -> Void
     let onQuit: () -> Void
 
     @State private var landed = 0
@@ -97,7 +98,15 @@ struct Card: View {
             VStack(spacing: 0) {
                 words.arrive(isOpen, after: 0.12)
                 HeatBar(heat: pan.heat / 100, isOpen: isOpen).padding(.top, 13).arrive(isOpen, after: 0.16)
-                Attention(kitchen: kitchen, isOpen: isOpen).padding(.top, 14).arrive(isOpen, after: 0.2)
+                Group {
+                    if kitchen.spots == .waiting {
+                        Ask(onYes: onSpots, onSkip: onSkip).transition(.blurReplace)
+                    } else {
+                        Attention(kitchen: kitchen, isOpen: isOpen).transition(.blurReplace)
+                    }
+                }
+                .padding(.top, 14).arrive(isOpen, after: 0.2)
+                .animation(.spring(response: 0.4, dampingFraction: 0.85), value: kitchen.spots)
             }
             .padding(.horizontal, 14)
             .padding(.top, 151)
@@ -125,7 +134,7 @@ struct Card: View {
                 .help("Burnt today")
             }
             Spacer()
-            if kitchen.spots != .off || kitchen.trace.shares.contains(where: { kitchen.looks[$0.app]?.hasSpots == true }) { spots }
+            if kitchen.spots == .on || kitchen.spots == .off && kitchen.trace.shares.contains(where: { kitchen.looks[$0.app]?.hasSpots == true }) { spots }
             Button(action: onQuit) { Image(systemName: "power") }
                 .buttonStyle(RoundButton())
                 .help("Quit")
@@ -139,12 +148,12 @@ struct Card: View {
         Button(action: onSpots) {
             HStack(spacing: 5) {
                 Image(systemName: "square.on.square")
-                if kitchen.spots != .on { Text(kitchen.spots == .off ? "Tell chats apart" : "Allow in Settings").fixedSize() }
+                if kitchen.spots == .off { Text("Notice my chats").fixedSize() }
             }
-            .foregroundStyle(kitchen.spots == .off ? AnyShapeStyle(.foreground) : AnyShapeStyle(kitchen.spots == .on ? .yellow : .orange))
+            .foregroundStyle(kitchen.spots == .off ? AnyShapeStyle(.foreground) : AnyShapeStyle(.yellow))
         }
         .buttonStyle(RoundButton())
-        .help(kitchen.spots == .on ? "Each chat and browser tab counts" : "Count each chat and browser tab. Needs Accessibility, and never reads what is in them.")
+        .help(kitchen.spots == .on ? "Each chat and browser tab counts" : "Count each chat and browser tab. Never reads what is in them.")
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: kitchen.spots)
     }
 }
@@ -287,6 +296,29 @@ private struct Splatter: View {
             }
         }
         .allowsHitTesting(false)
+    }
+}
+
+/// Asks to be let in, where the last ten minutes go once it is.
+private struct Ask: View {
+    let onYes: () -> Void
+    let onSkip: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text("Let me see when you switch chats").font(.system(size: 14, weight: .bold, design: .rounded))
+            Text("Right now I mostly notice apps.").font(.system(size: 12)).foregroundStyle(.secondary).padding(.top, 1)
+            Button("Turn it on", action: onYes).buttonStyle(BigButton()).padding(.top, 9)
+            HStack {
+                Label("Never reads your messages", systemImage: "lock.fill").labelStyle(.titleAndIcon)
+                Spacer()
+                Button("Not now", action: onSkip).buttonStyle(.plain).contentShape(.rect)
+            }
+            .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).padding(.top, 8)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 11)
+        .background(.yellow.opacity(0.1), in: .rect(cornerRadius: 17, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(.yellow.opacity(0.35)) }
     }
 }
 
@@ -462,6 +494,24 @@ struct Speech: View {
             .offset(x: landing.card.minX, y: motion.isOpen ? landing.card.minY : landing.icon.y)
             .animation(motion.isOpen ? .spring(response: 0.36, dampingFraction: 0.62) : .smooth(duration: 0.2), value: motion.isOpen)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// The one thing to press.
+private struct BigButton: ButtonStyle {
+    @State private var isOver = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 14, weight: .bold, design: .rounded))
+            .foregroundStyle(.black.opacity(0.85))
+            .frame(maxWidth: .infinity).frame(height: 32)
+            .background(Color(red: 1, green: isOver ? 0.86 : 0.79, blue: isOver ? 0.4 : 0.2), in: .capsule)
+            .contentShape(.capsule)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .onHover { isOver = $0 }
+            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: isOver)
+            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
     }
 }
 

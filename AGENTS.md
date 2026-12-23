@@ -22,6 +22,7 @@ leave it out. The only switch is telling chats and tabs apart, because macOS mak
 | `Sources/Egg/Agents.swift` | Counts coding agents that are working, and spots the one you just talked to. |
 | `Sources/Egg/App.swift` | The menu bar egg: listens for app switches, talks back, opens the card. |
 | `Sources/Egg/Card.swift` | The expanded view: the egg in its pan, heat, and the last ten minutes. |
+| `Sources/Egg/Guide.swift` | Sits beside the macOS permission windows and shows what to press. |
 | `Sources/Egg/Drop.swift` | The window that springs out of the menu bar icon and back. |
 | `Sources/Egg/Art.swift` | The drawings. |
 | `Sources/Egg/Smoke.swift` | The smoke over every screen. |
@@ -43,6 +44,8 @@ leave it out. The only switch is telling chats and tabs apart, because macOS mak
   notifications to polling and Core Animation to timers. Animate only when hot or while the card is open.
 - The smoke must never take the keyboard, block a click, or cover the menu bar, and
   clicking the egg must always clear it.
+- Ask for the permission in words anyone knows. The card asks, never macOS on its own, and
+  "Not now" ends it. Don't say Accessibility in the app.
 - Everything but telling chats and tabs apart works without a macOS permission. The only text
   ever read is the window title of an agent app, and only its hash is kept. Never read a
   tab's title, an address, a page or a message. No network calls. No dependencies.
