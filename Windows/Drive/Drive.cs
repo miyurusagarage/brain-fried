@@ -78,6 +78,7 @@ static class Drive
             // Typing in apps, and going between tabs.
             var notepad = Process.Start("notepad.exe")!;
             Thread.Sleep(2500);
+            BringUp("notepad");
             Type(6);
             var first = service.Last();
             Check(first is { Window: not 0 } && first.Value.App.Length == 12, $"typing is noticed, without the app's name: {first?.App}");
@@ -89,6 +90,7 @@ static class Drive
                 var folder = Path.Combine(Path.GetTempPath(), "drive-" + name);
                 Process.Start(browser, $"--no-first-run --no-default-browser-check --user-data-dir=\"{folder}\" --window-size=1100,700 about:blank");
                 Thread.Sleep(7000);
+                BringUp(Path.GetFileNameWithoutExtension(browser));
                 Type(6);
                 var one = service.Last();
                 Press(0x54, 0x11);
@@ -105,6 +107,7 @@ static class Drive
             }
             Process.Start("wt.exe", "-w drive cmd /k title \u2733 Fixing things");
             Thread.Sleep(6000);
+            BringUp("WindowsTerminal", "Fixing");
             Type(6);
             var chat = service.Last();
             Press(0x54, 0x11, 0x10);
@@ -235,6 +238,25 @@ static class Drive
         Tell(AutomationElement.FromHandle(window), 1);
     }
 
+    /// Windows sometimes only lets a new window blink in the taskbar.
+    static void BringUp(string program, string titled = "")
+    {
+        bool IsUp()
+        {
+            Native.GetWindowThreadProcessId(GetForegroundWindow(), out var process);
+            return process != 0 && Process.GetProcessById(process).ProcessName.Equals(program, StringComparison.OrdinalIgnoreCase) && Title().Contains(titled);
+        }
+        if (Wait(3, IsUp)) return;
+        foreach (var process in Process.GetProcessesByName(program).Where(p => p.MainWindowHandle != IntPtr.Zero && p.MainWindowTitle.Contains(titled)))
+        {
+            // It lets whoever has just been typed at choose. F24 does nothing anywhere.
+            Press(0x87);
+            SetForegroundWindow(process.MainWindowHandle);
+        }
+        if (!Wait(3, IsUp)) Console.WriteLine($"  {program} stays behind {Title()}");
+        Thread.Sleep(1500);
+    }
+
     static string Title()
     {
         var title = new StringBuilder(200);
@@ -311,6 +333,7 @@ static class Drive
     [DllImport("user32")] static extern IntPtr WindowFromPoint(Point at);
     [DllImport("user32")] static extern int GetSystemMetrics(int index);
     [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32")] static extern bool SetForegroundWindow(IntPtr window);
 }
 
 /// Stands in for the service, for one computer.

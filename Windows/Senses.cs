@@ -108,6 +108,8 @@ sealed class Senses
         string? name = null;
         try { name = FileVersionInfo.GetVersionInfo(path).FileDescription?.Trim(); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        // Windows Terminal calls itself Windows Terminal Host.
+        if (name?.EndsWith(" Host", StringComparison.Ordinal) == true) name = name.Substring(0, name.Length - 5);
         return names[path] = string.IsNullOrEmpty(name) ? System.IO.Path.GetFileNameWithoutExtension(path) : name!;
     }
 }

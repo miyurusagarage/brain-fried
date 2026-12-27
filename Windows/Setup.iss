@@ -39,6 +39,8 @@ FinishedHeadingLabel=Your brain is in the pan
 FinishedLabel=Look for it by the clock.
 FinishedLabelNoIcons=Look for it by the clock.
 ClickFinish=
+ClickNext=
+ButtonNext=&Install
 
 [Files]
 Source: "bin\Release\net48\BrainFried.exe"; DestDir: "{app}"; Flags: ignoreversion
