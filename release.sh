@@ -1,9 +1,9 @@
 #!/bin/sh
-# Builds a BrainFried.dmg that opens on anybody's Mac, and publishes it as a GitHub
-# release. The version comes from App/Info.plist.
+# Builds a BrainFried.dmg that opens on anybody's Mac and a BrainFried.exe for Windows, and
+# publishes them as a GitHub release. The version comes from App/Info.plist.
 #
 # Xcode signs and notarizes it as Intellogic, so this needs an Xcode that is signed in to
-# that team (Settings > Accounts), and gh.
+# that team (Settings > Accounts), the .NET SDK, and gh.
 set -eu
 cd "$(dirname "$0")"
 
@@ -20,6 +20,8 @@ if [ -n "$(git status --porcelain)" ] || [ "$(git rev-parse HEAD)" != "$(git rev
 fi
 
 swift test
+dotnet run --project Windows/Tests
+dotnet build Windows -c Release --no-incremental -p:Version="$version"
 UNIVERSAL=1 ./build.sh
 
 # Xcode only notarizes archives, so make the app look like one.
@@ -57,4 +59,4 @@ xcrun stapler validate "$app"
 spctl --assess --verbose "$app"
 
 ./dmg.sh "$app"
-gh release create "v$version" build/BrainFried.dmg --target "$(git rev-parse HEAD)" --title "Brain Fried $version" --generate-notes
+gh release create "v$version" build/BrainFried.dmg Windows/bin/Release/net48/BrainFried.exe --target "$(git rev-parse HEAD)" --title "Brain Fried $version" --generate-notes

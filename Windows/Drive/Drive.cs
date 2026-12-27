@@ -43,10 +43,13 @@ static class Drive
         var egg = Process.Start(app)!;
         try
         {
-            Thread.Sleep(3300);
-            Shoot("1-start");
-            Check(!egg.HasExited, "it runs");
-            var at = Icon();
+            var at = default(Native.Rect);
+            Check(Wait(12, () => (at = Icon()).Width > 0), "it runs");
+            Check(Wait(8, () => Native.FindWindow(null, "Brain Fried") != IntPtr.Zero), "it says hello");
+            Thread.Sleep(900);
+            Shoot("1-hello");
+            at = Icon();
+            Check(!IsHidden(at), "and isn't hidden behind the arrow");
             Check(at.Width > 0, $"the egg is by the clock, {at.Width} pixels wide");
 
             Process.Start(app, "https://example.com/")!.WaitForExit(5000);
@@ -86,15 +89,26 @@ static class Drive
                 Check(one?.Tab != 0 && two?.Tab != 0 && one?.Tab != two?.Tab, $"{name}'s second tab is another tab");
                 Check(back?.Tab == one?.Tab && back?.Window == one?.Window, $"{name}'s first tab is still the first");
             }
-            Check(service.Looks.Sum(l => l.Keys) is >= 40 and <= 60, $"it counts keys: {service.Looks.Sum(l => l.Keys)} of about 46");
+            Process.Start("wt.exe", "-w drive cmd /k title \u2733 Fixing things");
+            Thread.Sleep(6000);
+            Type(6);
+            var chat = service.Last();
+            Press(0x54, 0x11, 0x10);
+            Thread.Sleep(4000);
+            Type(6);
+            var shell = service.Last();
+            Check(chat?.Agent < 0, "an agent in the terminal is someone to talk to");
+            Check(chat?.Tab != 0 && shell?.Tab != 0 && chat?.Tab != shell?.Tab && chat?.Window == shell?.Window, "a terminal tab is a tab");
+            Shoot("3-terminal");
+            Check(service.Looks.Sum(l => l.Keys) is >= 50 and <= 75, $"it counts keys: {service.Looks.Sum(l => l.Keys)} of about 60");
             Check(service.Pan.Hops > 2, $"{service.Pan.Hops} switches, heat {service.Pan.Heat:0}");
 
             // The card, and poking.
             Click(Middle(at = Icon()));
             Thread.Sleep(320);
-            Shoot("3-leap");
+            Shoot("4-leap");
             Thread.Sleep(1700);
-            Shoot("4-card");
+            Shoot("4-open");
             var card = AutomationElement.RootElement.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.NameProperty, "Brain Fried"));
             Check(card != null, "the card is open");
             var box = card!.Current.BoundingRectangle;
@@ -159,6 +173,14 @@ static class Drive
         return at;
     }
 
+    /// Windows gives the place of the arrow for an icon that is behind it.
+    static bool IsHidden(Native.Rect at)
+    {
+        var arrow = AutomationElement.FromPoint(new System.Windows.Point((at.Left + at.Right) / 2.0, (at.Top + at.Bottom) / 2.0));
+        Console.WriteLine($"  by the clock: {arrow.Current.Name}");
+        return !arrow.Current.Name.Contains("juggle") && !arrow.Current.Name.Contains("One thing");
+    }
+
     static Point Middle(Native.Rect at) => new((at.Left + at.Right) / 2, (at.Top + at.Bottom) / 2);
 
     /// Per cent of one core, over a while.
@@ -185,13 +207,13 @@ static class Drive
         Thread.Sleep(1800);
     }
 
-    static void Press(ushort key, ushort with = 0)
+    static void Press(ushort key, params ushort[] with)
     {
         void One(ushort code, uint up) => SendInput(1, new[] { new Input { Kind = 1, Key = code, KeyFlags = up } }, Marshal.SizeOf<Input>());
-        if (with != 0) One(with, 0);
+        foreach (var held in with) One(held, 0);
         One(key, 0);
         One(key, 2);
-        if (with != 0) One(with, 2);
+        foreach (var held in with) One(held, 2);
     }
 
     static void Click(Point at)

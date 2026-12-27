@@ -190,8 +190,8 @@ sealed class Cloud
         {
             var (blob, angle, away) = (compositor.CreateSpriteVisual(), Roll(0, 6.3), Roll(0.05, 0.2) * side);
             var fade = compositor.CreateRadialGradientBrush();
-            var shade = Roll(0.4, 0.62);
-            foreach (var (at, opacity) in new[] { (0f, 0.55), (0.5f, 0.3), (1f, 0.0) }) fade.ColorStops.Add(compositor.CreateColorGradientStop(at, Shade(shade, opacity)));
+            var shade = Roll(0.33, 0.66);
+            foreach (var (at, opacity) in new[] { (0f, 0.8), (0.35f, 0.58), (0.7f, 0.16), (1f, 0.0) }) fade.ColorStops.Add(compositor.CreateColorGradientStop(at, Shade(shade, opacity)));
             (blob.Size, blob.AnchorPoint, blob.Brush) = (new Vector2((float)(side * Roll(0.5, 0.75))), new Vector2(0.5f), fade);
             blob.Offset = new Vector3(side / 2 + (float)(Math.Cos(angle) * away), side / 2 + (float)(Math.Sin(angle) * away), 0);
             puff.Children.InsertAtTop(blob);
@@ -219,7 +219,7 @@ sealed class Cloud
     public void Level(double haze, bool fried)
     {
         var time = fried ? 2 : 1.6;
-        Glide(dark, "Opacity", fried ? 0.82 : haze * 0.3, time);
+        Glide(dark, "Opacity", fried ? 0.88 : haze * 0.3, time);
         Glide(smoke, "Opacity", fried ? 1 : Math.Min(1, haze * 2.2), time);
         Glide(smoke, "Offset.Y", fried ? 0 : size.Y * (0.95 - haze), time);
     }

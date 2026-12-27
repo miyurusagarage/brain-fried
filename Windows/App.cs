@@ -15,7 +15,8 @@ namespace BrainFried;
 sealed class App
 {
     /// How slowly a calm egg checks in.
-    const double Calm = 5, Quiet = 12;
+    static readonly TimeSpan Calm = TimeSpan.FromSeconds(5), Soon = TimeSpan.FromSeconds(1);
+    const double Quiet = 12;
     static readonly string Path = System.Reflection.Assembly.GetExecutingAssembly().Location;
 
     readonly Senses senses = new();
@@ -40,8 +41,7 @@ sealed class App
     Card? card;
     DispatcherTimer? spoken;
     double ticked = double.NegativeInfinity, spoke = double.NegativeInfinity, closed = double.NegativeInfinity;
-    readonly double started = Senses.Now;
-    bool leaning, isPlaced, isAsking;
+    bool leaning, isAsking;
     (int, Stage, int, int) icon = (-1, Stage.Fresh, 0, 0);
 
     static double Now => Senses.Now;
@@ -66,7 +66,7 @@ sealed class App
     void Start(string visit)
     {
         Saved.WelcomeInvites(Path);
-        tray.OnKey = senses.Feel;
+        tray.OnKey = Feel;
         tray.OnPress = Press;
         tray.OnVisit = Visit;
         // Told whenever another window comes to the front, except its own.
@@ -80,21 +80,27 @@ sealed class App
         kitchen.Look = Look;
         if (senses.Look() is { } app) Hop(app);
         Tick();
+        FindPlace(20);
         if (visit != "") Visit(visit);
+    }
+
+    /// Windows writes down where the icon goes a moment after it first shows up.
+    void FindPlace(int tries) => Later.Do(0.5, () =>
+    {
+        if (!Saved.ShowIcon(Path) && tries > 0) FindPlace(tries - 1);
         else if (Saved.Text("met") == null)
         {
             Saved.Set("met", "yes");
-            // The icon needs a moment to find its place.
-            Later.Do(1.5, () => Say("I’m your brain. Click me."));
+            Later.Do(0.8, () => { if (!drop.IsOpen && !isAsking) Say("I’m your brain. Click me."); });
         }
-    }
+    });
 
     // MARK: Signals
 
     void FrontChanged()
     {
         // Whatever was typed until now was typed in the window being left.
-        var hands = Feel();
+        var hands = Take();
         if (hands.Keys > 0 && seen is { } last) See(last, hands.Keys);
         if (senses.Look() is not { } app) return;
         Hop(app);
@@ -108,7 +114,15 @@ sealed class App
         LookAt(app, null);
     }
 
-    Hands Feel()
+    /// A key went down or up. A calm egg would only notice in a while, and by then they may be in
+    /// another tab.
+    void Feel()
+    {
+        senses.Feel();
+        if (timer.Interval > Soon) timer.Interval = Soon;
+    }
+
+    Hands Take()
     {
         var hands = senses.Take();
         trace.Add(Senses.Idle < 60 ? here : null, hands, Now);
@@ -137,18 +151,17 @@ sealed class App
     /// Once a second while there is heat, and every five when there is none.
     void Tick()
     {
-        var hands = Feel();
+        var hands = Take();
         // Only hands can change the tab, so there is no need to look otherwise.
         if (hands != default && front is { } app) LookAt(app, hands);
         // Moving the mouse is not a step, but it is somebody.
         else if (Senses.Idle < Now - ticked) link.Send(Senses.Idle);
         ticked = Now;
-        if (!isPlaced && Now - started < 60) isPlaced = Saved.ShowIcon(Path);
         leaning = !leaning;
         Change(() => pan.Tick(Idle, Now));
 
         timer.Stop();
-        timer.Interval = TimeSpan.FromSeconds(pan.IsCalm && !drop.IsOpen ? Calm : 1);
+        timer.Interval = pan.IsCalm && !drop.IsOpen ? Calm : Soon;
         timer.Start();
     }
 

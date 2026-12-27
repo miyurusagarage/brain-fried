@@ -82,7 +82,11 @@ sealed class Stove : FrameworkElement
     Stage stage;
 
     static readonly Brush Outer = Fade(Color.FromRgb(255, 92, 26), Color.FromRgb(255, 158, 36)), Inner = Art.Fill(0xffe380);
-    static readonly Brush Puff = new RadialGradientBrush(Colors.White, Color.FromArgb(0, 255, 255, 255));
+    static readonly Brush Puff = new RadialGradientBrush(new GradientStopCollection
+    {
+        // Gentle at both ends, or it looks like a ball.
+        new(Color.FromArgb(255, 255, 255, 255), 0), new(Color.FromArgb(150, 255, 255, 255), 0.35), new(Color.FromArgb(38, 255, 255, 255), 0.7), new(Color.FromArgb(0, 255, 255, 255), 1),
+    });
 
     static Brush Fade(Color top, Color bottom)
     {
@@ -131,8 +135,8 @@ sealed class Stove : FrameworkElement
         {
             var life = (t / 2.6 + i * 0.377) % 1;
             // Soft at the edges, so bigger than it looks.
-            var r = (4 + life * 11) * 1.7;
-            to.PushOpacity(steam * Math.Sin(life * Math.PI) * (thick ? 0.36 : 0.24));
+            var r = (4 + life * 11) * 1.9;
+            to.PushOpacity(steam * Math.Sin(life * Math.PI) * (thick ? 0.3 : 0.2));
             to.DrawEllipse(Puff, null, new Point(Width * 0.45 + Math.Sin(i * 2.4) * 44 + Math.Sin(t * 1.4 + i) * 6 * life, Height * (0.62 - life * 0.6)), r, r);
             to.Pop();
         }
