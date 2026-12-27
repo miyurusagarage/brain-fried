@@ -48,7 +48,8 @@ it, and sharing the egg, which only shows up for someone who opened an invite.
 
 - Rules go in `Pan.swift` with a test, and then in `Windows/Pan.cs`. `RECORD=1 swift test` records what
   the Mac does, and the Windows tests have to repeat it. CI also uses the Windows app on a real
-  desktop (`Windows/Drive`) and keeps the pictures: look at them.
+  desktop (`Windows/Drive`), from installing it (`Windows/Setup.iss`) to uninstalling it, and keeps
+  the pictures: look at them.
 - **Only hands make heat:** typing in different places and talking to different agents. An
   agent working on its own, or just looking around, never does.
 - **It must cost nothing to leave on.** A calm egg stays under 0.5% of a core. Prefer

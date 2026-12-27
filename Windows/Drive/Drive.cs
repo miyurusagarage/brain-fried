@@ -13,8 +13,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Automation;
 using BrainFried;
+using Microsoft.Win32;
 
-// Drive.exe <BrainFried.exe> <folder for pictures>
+// Drive.exe <BrainFriedSetup.exe> <folder for pictures>
 
 static class Drive
 {
@@ -37,14 +38,27 @@ static class Drive
     static int Main(string[] arguments)
     {
         Console.OutputEncoding = Encoding.UTF8;
-        var app = Path.GetFullPath(arguments[0]);
+        var setup = Path.GetFullPath(arguments[0]);
+        var home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Programs\Brain Fried");
+        var app = Path.Combine(home, "BrainFried.exe");
+        var shortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Brain Fried.lnk");
         shots = Directory.CreateDirectory(arguments[1]).FullName;
         var service = new Service();
-        var egg = Process.Start(app)!;
+        Process? egg = null;
         try
         {
+            Process.Start(setup);
+            Check(Wait(20, () => Title().Contains("Brain Fried")), "the installer opens: " + Title());
+            Thread.Sleep(1000);
+            Shoot("0-install");
+            Press(0x0D);
+            Check(Wait(30, () => File.Exists(app) && File.Exists(shortcut)), "one press installs it");
+            Thread.Sleep(2500);
+            Shoot("0-installed");
+            Press(0x0D);
             var at = default(Native.Rect);
-            Check(Wait(12, () => (at = Icon()).Width > 0), "it runs");
+            Check(Wait(12, () => (at = Icon()).Width > 0), "and another opens it");
+            egg = Process.GetProcessesByName("BrainFried").Single();
             Check(Wait(8, () => Native.FindWindow(null, "Brain Fried") != IntPtr.Zero), "it says hello");
             Thread.Sleep(900);
             Shoot("1-hello");
@@ -93,13 +107,11 @@ static class Drive
             Thread.Sleep(6000);
             Type(6);
             var chat = service.Last();
-            var title = new StringBuilder(200);
-            Native.GetWindowText(GetForegroundWindow(), title, 200);
             Press(0x54, 0x11, 0x10);
             Thread.Sleep(4000);
             Type(6);
             var shell = service.Last();
-            Console.WriteLine($"  the agent: {Tell(chat)}\n  the shell: {Tell(shell)}\n  its title: {string.Join(" ", title.ToString().Take(20).Select(c => ((int)c).ToString("x")))}");
+            Console.WriteLine($"  the agent: {Tell(chat)}\n  the shell: {Tell(shell)}");
             if (!(chat?.Agent < 0)) Describe();
             Check(chat?.Agent < 0, "an agent in the terminal is someone to talk to");
             Check(chat?.Tab != 0 && shell?.Tab != 0 && chat?.Tab != shell?.Tab && chat?.Window == shell?.Window, "a terminal tab is a tab");
@@ -160,13 +172,24 @@ static class Drive
             Check(egg.WaitForExit(4000) && Wait(5, () => service.Computers == 0), "and it quits");
             egg = Process.Start(app)!;
             Check(Wait(12, () => service.Computers == 1), "it still shares after a restart");
+
+            Process.Start(setup, "/VERYSILENT /SUPPRESSMSGBOXES")!.WaitForExit(60000);
+            Check(egg.HasExited && egg.ExitCode == 0 && Wait(5, () => service.Computers == 0), "an update closes it politely");
+            egg = Process.Start(app)!;
+            Check(Wait(12, () => service.Computers == 1), "and it still shares after that");
+
+            Process.Start(Path.Combine(home, "unins000.exe"), "/VERYSILENT /SUPPRESSMSGBOXES");
+            Check(Wait(30, () => !File.Exists(app) && !File.Exists(shortcut)) && egg.HasExited && egg.ExitCode == 0, "uninstalling closes it and takes it away");
+            Check(Wait(10, () => !Directory.Exists(home)), "with its folder");
+            foreach (var key in new[] { @"Software\Brain Fried", @"Software\Classes\brainfried" })
+                Check(Wait(5, () => Registry.CurrentUser.OpenSubKey(key) == null), "and " + key);
         }
         catch (Exception error)
         {
             Check(false, error.ToString());
             Shoot("error");
         }
-        finally { if (!egg.HasExited) egg.Kill(); }
+        finally { if (egg is { HasExited: false }) egg.Kill(); }
         foreach (var problem in service.Problems) Check(false, problem);
         Console.WriteLine(failed == 0 ? "All good" : failed + " failed");
         return failed == 0 ? 0 : 1;
@@ -210,6 +233,13 @@ static class Drive
             }
         }
         Tell(AutomationElement.FromHandle(window), 1);
+    }
+
+    static string Title()
+    {
+        var title = new StringBuilder(200);
+        Native.GetWindowText(GetForegroundWindow(), title, 200);
+        return title.ToString();
     }
 
     static string Tell(Place? at) => at is { } place ? $"{place.App} window {place.Window} tab {place.Tab} agent {place.Agent}" : "nowhere";

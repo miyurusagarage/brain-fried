@@ -17,6 +17,9 @@ sealed class App
     /// How slowly a calm egg checks in.
     static readonly TimeSpan Calm = TimeSpan.FromSeconds(5), Soon = TimeSpan.FromSeconds(1);
     const double Quiet = 12;
+    /// What the installer says when it needs the app closed. An invite from a page always starts
+    /// with brainfried:, so no page can say it.
+    const string Leave = "quit";
     static readonly string Path = System.Reflection.Assembly.GetExecutingAssembly().Location;
 
     readonly Senses senses = new();
@@ -56,6 +59,7 @@ sealed class App
             Tray.Visit(visit);
             return;
         }
+        if (visit == Leave) return;
         var windows = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         new App().Start(visit);
         windows.Run();
@@ -215,6 +219,11 @@ sealed class App
     /// Someone opened the app again, or an invite. A page could do that too, so it always asks.
     void Visit(string with)
     {
+        if (with == Leave)
+        {
+            Quit();
+            return;
+        }
         if (Invite.Read(with) is not { } invite)
         {
             if (!drop.IsOpen) Press();

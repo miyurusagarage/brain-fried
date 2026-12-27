@@ -22,9 +22,11 @@ to fill in and nothing to manage. It watches how you work, and it cooks.
 
 **Windows**, 10 or 11
 
-1. Download **BrainFried.exe** from the [latest release](https://github.com/miyurusagarage/brain-fried/releases/latest) and put it somewhere it can stay.
+1. Download **BrainFriedSetup.exe** from the [latest release](https://github.com/miyurusagarage/brain-fried/releases/latest).
 2. Open it. Windows doesn't know it yet, so press **More info**, then **Run anyway**.
-3. The egg is by the clock.
+3. Press **Install**. The egg is by the clock.
+
+It needs no administrator, and it leaves nothing behind when you uninstall it.
 
 ## What cooks it
 

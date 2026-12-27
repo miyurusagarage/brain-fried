@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, installer]
 
 permissions:
   contents: read
@@ -35,18 +35,29 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: dotnet run --project Windows/Tests
-      - run: dotnet build Windows -c Release
+      - name: Build the installer
+        shell: powershell
+        run: |
+          $plist = Get-Content App/Info.plist -Raw
+          $version = [regex]::Match($plist, 'CFBundleShortVersionString</key>\s*<string>([\d.]+)').Groups[1].Value
+          dotnet build Windows -c Release "-p:Version=$version"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DVersion=$version" Windows\Setup.iss
+          exit $LASTEXITCODE
       - run: dotnet build Windows/Drive -c Release
       - name: Click through it
         shell: powershell
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
-          & Windows/Drive/bin/Release/net48/Drive.exe Windows/bin/Release/net48/BrainFried.exe pictures
+          & Windows/Drive/bin/Release/net48/Drive.exe Windows/bin/BrainFriedSetup.exe pictures
           exit $LASTEXITCODE
       - uses: actions/upload-artifact@v6
         if: always()
         with:
+          name: pictures
+          path: pictures
+      # release.sh publishes this one, so what people get is what was tested.
+      - uses: actions/upload-artifact@v6
+        with:
           name: windows
-          path: |
-            pictures
-            Windows/bin/Release/net48/BrainFried.exe
+          path: Windows/bin/BrainFriedSetup.exe
