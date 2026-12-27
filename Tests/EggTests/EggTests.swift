@@ -40,8 +40,34 @@ private var burnt: Pan {
 @Test func moreAgentsAtOnceFryFaster() {
     let (three, four, five) = (work(chats(3), every: 30, seconds: 7200), work(chats(4), every: 30, seconds: 7200), work(chats(5), every: 30, seconds: 7200))
     #expect(five.took < four.took && four.took < three.took)
-    #expect((180...480).contains(five.took), "half a minute each: \(five.took) s")
-    #expect(three.took > 1200, "\(three.took) s")
+    #expect((120...300).contains(five.took), "half a minute each: \(five.took) s")
+    #expect((420...900).contains(three.took), "\(three.took) s")
+}
+
+@Test func aMinuteEachStillFries() {
+    #expect((300...720).contains(work(chats(5), every: 60, seconds: 3600).took))
+    #expect((480...1200).contains(work(chats(4), every: 60, seconds: 3600).took))
+}
+
+@Test func aGlanceElsewhereDoesNotSpoilAPair() {
+    var pan = Pan(at: 0)
+    let slack = Place(app: "Slack", window: 9)
+    for second in 1...1800 {
+        // Fifteen seconds of Slack every five minutes, and otherwise back and forth.
+        let place = second % 300 < 15 ? slack : apps(2)[second / 20 % 2]
+        pan.look(at: place, keys: 3, at: Double(second))
+        pan.tick(idle: 0, at: Double(second))
+        #expect(pan.stage <= .warm)
+    }
+}
+
+@Test func yesIsAnAnswer() {
+    var pan = Pan(at: 0)
+    for (index, place) in chats(3).enumerated() {
+        pan.look(at: place, at: Double(index * 10))
+        pan.look(at: place, keys: 4, at: Double(index * 10 + 2))
+    }
+    #expect(pan.inPlay == 3 && pan.heat > 0)
 }
 
 @Test func lookingAroundIsFree() {
@@ -63,8 +89,15 @@ private var burnt: Pan {
 @Test func steppingAwayCoolsFasterThanFocus() {
     var focused = Pan(at: 0, heat: 80), away = focused
     focused.tick(idle: 0, at: 30)
-    away.tick(idle: 20, at: 30)
+    away.tick(idle: 50, at: 30)
     #expect(away.heat < focused.heat && focused.heat < 80)
+}
+
+@Test func readingAnAnswerIsNotSteppingAway() {
+    var (reading, typing) = (Pan(at: 0, heat: 80), Pan(at: 0, heat: 80))
+    reading.tick(idle: 30, at: 30)
+    typing.tick(idle: 0, at: 30)
+    #expect(reading.heat == typing.heat)
 }
 
 @Test func onlyHandsOffClearsTheSmoke() {
@@ -198,7 +231,7 @@ private func count(
         }
         return pan.heat
     }
-    #expect(leave(after: 3) > leave(after: 30) && leave(after: 30) > leave(after: 90))
+    #expect(leave(after: 3) > leave(after: 30) && leave(after: 30) > leave(after: 150))
 }
 
 @Test func aRenamedChatIsTheSameChat() async {
@@ -222,9 +255,9 @@ private func count(
     pan.look(at: Place(app: "A"), at: 0)
     pan.tick(idle: 0, at: 10)
     let early = 90 - pan.heat
-    pan.tick(idle: 0, at: 60)
+    pan.tick(idle: 0, at: 120)
     let before = pan.heat
-    pan.tick(idle: 0, at: 70)
+    pan.tick(idle: 0, at: 130)
     #expect(before - pan.heat > early)
 }
 

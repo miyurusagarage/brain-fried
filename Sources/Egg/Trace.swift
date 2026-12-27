@@ -1,8 +1,8 @@
 import Foundation
 
 /// Where attention is: an app, a window in it, and the tab or agent in use there.
-struct Place: Hashable {
-    let app: String
+struct Place: Hashable, Codable, Sendable {
+    var app: String
     var window = 0
     var tab = 0
     /// Its process, or below zero, a chat with one.
@@ -91,7 +91,7 @@ struct Trace {
         if jumps >= 4 {
             let places = Set(last.flatMap(\.places))
             let apps = Set(places.map(\.app)).sorted()
-            if pan.inPlay == 2 { return (apps.count == 2 ? "\(apps[0]) ⇄ \(apps[1])" : "Back and forth", jumped) }
+            if pan.places(at: now) == 2 { return (apps.count == 2 ? "\(apps[0]) ⇄ \(apps[1])" : "Back and forth", jumped) }
             return (apps.count == 1 && places.allSatisfy { $0.tab != 0 } ? "Tab hopping" : "All over the place", jumped)
         }
         if jumps >= 2 { return ("A bit restless", jumped) }

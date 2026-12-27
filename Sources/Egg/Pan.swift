@@ -1,7 +1,7 @@
 import Foundation
 
 /// How the egg cooks. Every rule lives here, with no windows and no clock of its own.
-struct Pan {
+struct Pan: Codable, Sendable {
     enum Stage: Int, Comparable {
         case fresh, warm, sizzling, crispy, fried
         static func < (a: Stage, b: Stage) -> Bool { a.rawValue < b.rawValue }
@@ -9,13 +9,18 @@ struct Pan {
 
     static let handsOff = 30.0
     private static let recent = 120.0
+    /// How long something stays on your mind after you worked on it.
+    private static let memory = 420.0
     private static let hopMemory = 600.0
-    private static let away = 15.0
-    /// Keys in one place before it counts as working there. A shortcut isn't work.
-    private static let working = 5
-    /// Heat per hop, by how many different places were worked in in the last two minutes.
-    /// Bouncing between two is one job. Five is a stir-fry.
-    private static let hopHeat = [0.0, 0, 1, 9, 14, 18]
+    /// Staying this long is focus.
+    private static let focus = 120.0
+    /// Still hands for less than this are reading an answer.
+    private static let away = 45.0
+    /// Keys in one place before it counts as working there. A shortcut isn't work. "yes" is.
+    private static let working = 4
+    /// Heat per hop, by how many other things were worked on since this one. Going back and
+    /// forth between two is one job, however often. Coming back after four others is a stir-fry.
+    private static let hopHeat = [0.0, 0, 9, 17, 23]
 
     private(set) var heat = 0.0
     private(set) var fried = false
@@ -36,7 +41,7 @@ struct Pan {
     private var threads: [Int: Int32] = [:]
     private var tabs: [Int: Int] = [:]
     private var hopTimes: [Double] = []
-    private var now: Double
+    private(set) var now: Double
 
     init(at now: Double, heat: Double = 0) {
         self.now = now
@@ -45,8 +50,10 @@ struct Pan {
     }
 
     var hops: Int { hopTimes.count }
-    /// Places worked in in the last two minutes.
+    /// Places still on their mind.
     var inPlay: Int { worked.count }
+    /// Places worked in in the last two minutes.
+    func places(at now: Double) -> Int { worked.count { now - $0.value < Self.recent } }
     /// Agents talked to in the last ten.
     var agents: Int { talked.count }
     func jumps(at now: Double) -> Int { hopTimes.count { now - $0 < Self.recent } }
@@ -69,6 +76,12 @@ struct Pan {
         if next.window == 0 { next.tab = 0 } else {
             if next.agent == 0 { next.agent = threads[next.window] ?? 0 } else { threads[next.window] = next.agent }
             if next.tab == 0 { next.tab = tabs[next.window] ?? 0 } else { tabs[next.window] = next.tab }
+            // Windows close without a word, so now and then only the ones on their mind stay.
+            if threads.count + tabs.count > 100 {
+                let open = Set(worked.keys.map(\.window) + [next.window])
+                threads = threads.filter { open.contains($0.key) }
+                tabs = tabs.filter { open.contains($0.key) }
+            }
         }
         if let last = place, next == last || next.refines(last) {
             if next != last {
@@ -102,6 +115,8 @@ struct Pan {
     private mutating func work(at now: Double) {
         guard let place else { return }
         forget(before: now)
+        let since = worked[place] ?? -.infinity
+        let others = worked.count { $0.key != place && $0.value > since }
         worked[place] = now
         if place.agent != 0 { talked[place.agent] = now }
         guard place != desk else { return }
@@ -111,9 +126,9 @@ struct Pan {
         hopTimes.append(now)
         // A glance costs more than leaving something you stuck with. Another window of the
         // same app costs less than another app, and another tab less still.
-        let pace = lasted < 10 ? 1.3 : lasted < 60 ? 1 : 0.6
+        let pace = lasted < 10 ? 1.3 : lasted < Self.focus ? 1 : 0.8
         let near = last.app != place.app || last.agent != place.agent ? 1 : last.window != place.window ? 0.5 : 0.35
-        cook(Self.hopHeat[min(inPlay, Self.hopHeat.count - 1)] * pace * near)
+        cook(Self.hopHeat[min(others, Self.hopHeat.count - 1)] * pace * near)
     }
 
     mutating func tick(idle: Double, at now: Double) {
@@ -132,7 +147,7 @@ struct Pan {
         }
         forget(before: now)
         // Staying put cools it, and staying longer cools it faster.
-        let cooling = idle >= Self.away ? 1.2 : now - arrived >= 60 ? 0.6 : 0.25
+        let cooling = idle >= Self.away ? 1.2 : now - arrived >= Self.focus ? 0.5 : 0.12
         heat = max(0, heat - cooling * seconds)
     }
 
@@ -141,13 +156,33 @@ struct Pan {
         if fried { (fried, heat) = (false, 55) } else { cook(12) }
     }
 
+    mutating func take(_ step: Step, at now: Double) {
+        switch step {
+        case let .look(place, keys): look(at: place, keys: keys, at: now)
+        case let .talk(agent, place):
+            look(at: place, at: now)
+            talk(to: agent, at: now)
+        case .poke: poke()
+        }
+    }
+
+    /// Moves every time in it to another computer's clock.
+    mutating func shift(by seconds: Double) {
+        now += seconds
+        arrived += seconds
+        caught += seconds
+        worked = worked.mapValues { $0 + seconds }
+        talked = talked.mapValues { $0 + seconds }
+        hopTimes = hopTimes.map { $0 + seconds }
+    }
+
     private mutating func cook(_ amount: Double) {
         heat = min(100, heat + amount)
         fried = heat >= 100
     }
 
     private mutating func forget(before now: Double) {
-        worked = worked.filter { now - $0.value < Self.recent }
+        worked = worked.filter { now - $0.value < Self.memory }
         talked = talked.filter { now - $0.value < Self.hopMemory }
         hopTimes.removeAll { now - $0 >= Self.hopMemory }
     }

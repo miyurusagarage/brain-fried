@@ -11,6 +11,12 @@ final class App: NSObject, NSApplicationDelegate {
     private var pan = Pan(at: App.now)
     private var trace = Trace(at: App.now)
     private var senses = Senses()
+    private let link = Link()
+    /// The other computers with this egg.
+    private var others: [Update.Other] = []
+    /// Where they were last seen on this computer, and the same as the rules know it.
+    private var seen: Place?
+    private var here: Place?
     private let spots = Spots()
     /// Waiting for a yes in System Settings, since when, and whether the way there has opened.
     private var isWaiting = false
@@ -23,6 +29,7 @@ final class App: NSObject, NSApplicationDelegate {
     private var agents = Agents()
     private var working = 0
     private var sampled = -Double.infinity
+    private var ticked = -Double.infinity
     private var spoke = -Double.infinity
     private var timer: Timer?
     private let smoke = Smoke()
@@ -47,6 +54,10 @@ final class App: NSObject, NSApplicationDelegate {
         layOut()
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(appChanged), name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(woke), name: NSWorkspace.didWakeNotification, object: nil)
+        link.egg = { [weak self] in self?.pan ?? Pan(at: Self.now) }
+        link.onUpdate = { [weak self] in self?.hear($0, unheard: $1) }
+        link.connect()
         if let app = NSWorkspace.shared.frontmostApplication { hop(to: app) }
         if spotState == .waiting {
             isWaiting = true
@@ -65,7 +76,7 @@ final class App: NSObject, NSApplicationDelegate {
         guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
         // Whatever was typed until now was typed in the app being left.
         let hands = feel()
-        change { $0.type(hands.keys, at: Self.now) }
+        if hands.keys > 0, let seen { see(seen, keys: hands.keys) }
         hop(to: app)
         tick()
     }
@@ -81,7 +92,7 @@ final class App: NSObject, NSApplicationDelegate {
     private func feel() -> Hands {
         let hands = senses.hands()
         if hands.keys > 0 { typed = Self.now }
-        trace.add(Senses.idle < 60 ? pan.place : nil, hands, at: Self.now)
+        trace.add(Senses.idle < 60 ? here : nil, hands, at: Self.now)
         return hands
     }
 
@@ -90,7 +101,7 @@ final class App: NSObject, NSApplicationDelegate {
     private func look(at app: NSRunningApplication, named name: String, hands: Hands? = nil) {
         var place = Place(app: name, window: Senses.window(of: app))
         let keys = hands?.keys ?? 0
-        guard spotState == .on, let kind = Spots.kind(of: app) else { return change { $0.look(at: place, keys: keys, at: Self.now) } }
+        guard spotState == .on, let kind = Spots.kind(of: app) else { return see(place, keys: keys) }
         let id = app.processIdentifier
         let byHand = hands?.couldSwitch ?? true
         Task {
@@ -99,7 +110,7 @@ final class App: NSObject, NSApplicationDelegate {
             case .tabs: place.tab = await spots.tab(in: id, at: Self.now)
             }
             // They may have left while the app was thinking.
-            if front == app { change { $0.look(at: place, keys: keys, at: Self.now) } }
+            if front == app { see(place, keys: keys) }
         }
     }
 
@@ -108,11 +119,15 @@ final class App: NSObject, NSApplicationDelegate {
         let now = Self.now
         let hands = feel()
         // Only hands can change the window or tab, so there is no need to look otherwise.
-        if hands != Hands(), let front, let name = front.localizedName { look(at: front, named: name, hands: hands) } else if
-            spotState == .on, let chatty, !chatty.isTerminated {
-            let id = chatty.processIdentifier
-            Task { await spots.chat(in: id, byHand: false) }
+        if hands != Hands(), let front, let name = front.localizedName { look(at: front, named: name, hands: hands) } else {
+            // Moving the mouse is not a step, but it is somebody.
+            if Senses.idle < now - ticked { link.send(idle: Senses.idle) }
+            if spotState == .on, let chatty, !chatty.isTerminated {
+                let id = chatty.processIdentifier
+                Task { await spots.chat(in: id, byHand: false) }
+            }
         }
+        ticked = now
         if isWaiting, Spots.allowed {
             isWaiting = false
             say("Got it. Now I’ll notice.")
@@ -126,11 +141,10 @@ final class App: NSObject, NSApplicationDelegate {
             // Two at once could be either, so neither counts.
             if now - typed < Self.calm * 2, let front {
                 let woken = agents.woken.filter { Agents.runs($0, inside: front.processIdentifier) }
-                if woken.count == 1 { change { $0.talk(to: woken[0], at: now) } }
+                if woken.count == 1, let seen { act(.talk(to: woken[0], at: seen)) }
             }
         }
         leaning.toggle()
-        let idle = Senses.idle
         change { $0.tick(idle: idle, at: now) }
 
         timer?.invalidate()
@@ -143,21 +157,82 @@ final class App: NSObject, NSApplicationDelegate {
         timer = next
     }
 
+    // MARK: One egg, several computers
+
+    /// Seconds since any of their computers was touched, and whether this was the last one.
+    private var idle: Double { others.reduce(Senses.idle) { min($0, Self.now - $1.touched) } }
+    private var isHere: Bool { Senses.idle <= idle }
+
+    private func see(_ place: Place, keys: Int) {
+        seen = place
+        act(.look(at: place, keys: keys))
+    }
+
+    /// Something they did on this computer. It counts at once, and the others hear of it.
+    private func act(_ step: Step) {
+        let hidden = link.hide(step)
+        link.send(hidden, idle: Senses.idle)
+        change {
+            $0.tick(idle: idle, at: Self.now)
+            $0.take(hidden, at: Self.now)
+        }
+        guard step != .poke else { return }
+        here = pan.place
+        if let seen { here?.app = seen.app }
+    }
+
+    /// The service knows best, except about what it has not heard yet.
+    private func hear(_ update: Update, unheard: [Step]) {
+        let wasCalm = pan.isCalm
+        others = update.others
+        change { pan in
+            pan = update.pan
+            for step in unheard { pan.take(step, at: Self.now) }
+        }
+        if wasCalm, !pan.isCalm { tick() }
+    }
+
+    @objc private func woke() { link.connect() }
+
+    /// Someone opened an invite. A page could do that too, so it always asks.
+    func application(_: NSApplication, open urls: [URL]) {
+        guard let invite = urls.lazy.compactMap(Invite.init).first else { return }
+        shut()
+        let alert = NSAlert()
+        alert.messageText = "Share one egg?"
+        alert.informativeText = "All your computers heat the same egg, through \(invite.host). It hears when you type and switch. Never what or where."
+        alert.addButton(withTitle: "Share")
+        alert.addButton(withTitle: "Not Now")
+        NSApp.activate()
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        link.join(invite)
+        say("Every kitchen. One egg.")
+    }
+
+    private func pressShare() {
+        let on = link.state == .off
+        link.turn(on: on)
+        if !on { others = [] }
+        say(on ? "Every kitchen. One egg." : "Just this one, then.")
+        draw()
+    }
+
     // MARK: Reactions
 
     private func change(_ step: (inout Pan) -> Void) {
         let before = pan
         step(&pan)
         if pan.fried && !before.fried { burn() }
-        if before.fried && !pan.fried {
+        // Only the computer they are at talks to them.
+        if !isHere {} else if before.fried && !pan.fried {
             say(pan.heat == 0 ? "Fresh egg. Be nice." : "Window’s open. Behave.")
         } else if pan.stage > before.stage, let line = [.warm: "Bit warm in here.", .sizzling: "I can hear myself.", .crispy: "I SMELL TOAST"][pan.stage] {
             say(line)
-        } else if pan.hops > before.hops, !pan.fried, pan.inPlay >= 3, Self.now - spoke > Self.quiet {
+        } else if pan.hops > before.hops, pan.heat > before.heat, !pan.fried, Self.now - spoke > Self.quiet {
             let lines = [
-                pan.agents >= 3 ? "\(pan.agents) agents. One you." : "\(pan.place?.app ?? "That")? Really?",
+                pan.agents >= 3 ? "\(pan.agents) agents. One you." : "\(here?.app ?? "That")? Really?",
                 pan.lasted < 20 ? "That lasted \(max(1, Int(pan.lasted))) seconds." : "You were doing something.",
-                "\(pan.inPlay) things in two minutes.", "Pick one. Any one.",
+                "\(pan.inPlay) things on the go.", "Pick one. Any one.",
             ]
             say(lines[pan.hops % lines.count])
         }
@@ -172,6 +247,8 @@ final class App: NSObject, NSApplicationDelegate {
             kitchen.trace = trace
             kitchen.looks = looks
             kitchen.spots = spotState
+            kitchen.share = link.state
+            kitchen.others = others.count
             kitchen.working = working
             kitchen.pattern = trace.pattern(pan, at: Self.now)
             // The egg has left the menu bar and is in the card.
@@ -219,14 +296,14 @@ final class App: NSObject, NSApplicationDelegate {
         saved.set(today, forKey: "burntOn")
         speech.close()
         shut()
-        Alarm.chirp()
+        if isHere { Alarm.chirp() }
     }
 
     private func poke() {
         let fried = pan.fried
         if !fried { say("Ow.") }
         kitchen.pokes += 1
-        change { $0.poke() }
+        act(.poke)
         tick()
     }
 
@@ -306,6 +383,7 @@ final class App: NSObject, NSApplicationDelegate {
             Card(
                 kitchen: kitchen, landing: landing, motion: motion, onPoke: { [weak self] in self?.poke() },
                 onSpots: { [weak self] in self?.pressSpots() }, onSkip: { [weak self] in self?.skipSpots() },
+                onShare: { [weak self] in self?.pressShare() },
                 onQuit: { NSApp.terminate(nil) })
         }
         guard card.isOpen else { return }

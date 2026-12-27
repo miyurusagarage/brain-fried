@@ -24,7 +24,7 @@ It needs macOS 14 or later.
 
 | | |
 | --- | --- |
-| **Typing all over the place** | Apps, windows, chats with agents. Two is one job. Five in two minutes is a stir-fry. |
+| **Typing all over the place** | Apps, windows, chats with agents. Two is one job. Give five a minute each and you fry in about ten. |
 | **Talking to many agents** | Each chat is its own place, even in one window. |
 | **Glancing** | A few seconds somewhere costs more than sticking with it. |
 | **Poking it** | Ow. |
@@ -59,6 +59,14 @@ and **Not now** makes it stop asking.
 It works in Claude and Codex, and for tabs in Safari, Chrome, Edge, Brave and Vivaldi.
 Without it the egg guesses who you are talking to from which agent wakes up.
 
+## More than one computer
+
+You have one brain, so your computers can share one egg. Typing on one is not a break from
+the other, and when it burns, it burns on all of them.
+
+They meet at a small service that you run yourself: see [Service](Service/README.md). It
+makes a link. Open that link on each Mac, and that is all. Until you do, none of this exists.
+
 ## Build it
 
 You need Xcode 16 or later.
@@ -83,7 +91,12 @@ of the open chat. It turns that into a number at once and forgets the name. In a
 sees that the tab changed, and never reads its title, its address or the page.
 
 All of that stays in memory. Only today's burnt count, your answer about chats, that the
-egg has said hello, and its place in the menu bar are saved. No network.
+egg has said hello, and its place in the menu bar are saved.
+
+No network, unless you share your egg. Then your own service, and nobody else, hears that
+you typed or switched, and how much. Apps, windows and chats go as scrambled codes that it
+can't turn back into names. The link holds the key, so treat it like a password. The screen
+button in the card turns sharing off.
 
 ## Contributing
 

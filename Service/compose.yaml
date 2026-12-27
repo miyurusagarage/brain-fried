@@ -1,0 +1,46 @@
+# The service and its own way in from the internet. Nothing is published on the host.
+# .env holds EGG_KEYS, and tunnel/ holds config.yml and credentials.json.
+name: brain-fried
+
+x-careful: &careful
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  networks: [egg]
+  logging:
+    driver: json-file
+    options: {max-size: 1m, max-file: "2"}
+
+services:
+  service:
+    <<: *careful
+    image: brain-fried-service
+    build:
+      context: ..
+      dockerfile: Service/Dockerfile
+    environment:
+      EGG_KEYS: ${EGG_KEYS:?Run ./invite.sh to make one}
+    mem_limit: 256m
+    cpus: 0.5
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  tunnel:
+    <<: *careful
+    image: cloudflare/cloudflared:2026.9.1@sha256:b269e8abd07a5bf6f3f4be65d5050b2174eca89c56a0241a8ff32a16aec454e4
+    command: [tunnel, --no-autoupdate, --config, /etc/cloudflared/config.yml, run]
+    user: "${TUNNEL_USER:-1000:1000}"
+    volumes: ["./tunnel:/etc/cloudflared:ro"]
+    mem_limit: 128m
+    cpus: 0.5
+    depends_on:
+      service: {condition: service_healthy}
+
+networks:
+  egg:

@@ -1,6 +1,8 @@
 # Security
 
-Brain Fried saves a daily count on your machine and makes no network calls.
+Brain Fried saves a daily count on your machine and makes no network calls, unless you open
+a link to share one egg between your computers. Then it talks to the service in that link,
+always encrypted, and to nothing else.
 
 ## Reporting a vulnerability
 
@@ -15,6 +17,8 @@ to acknowledge reports within three working days.
 
 In scope: anything that lets another app or web content read what Brain Fried
 observes (app names, chat and tab switches, input counts, agent activity), or run code in it.
+Also anything that lets someone without the link see or change a shared egg, or lets the
+service learn the names of apps or chats.
 
 Out of scope: issues that require an already compromised machine or user
 account.

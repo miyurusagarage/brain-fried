@@ -9,7 +9,8 @@ the menu bar that fries when its owner juggles too many apps and agents. Its one
 goal is to make a frying attention impossible to miss.
 
 Before adding anything, ask whether it needs the person to manage it. If so,
-leave it out. The only switch is telling chats and tabs apart, because macOS makes people allow it.
+leave it out. The only switches are telling chats and tabs apart, because macOS makes people allow
+it, and sharing the egg, which only shows up for someone who opened an invite.
 
 ## Code map
 
@@ -26,12 +27,17 @@ leave it out. The only switch is telling chats and tabs apart, because macOS mak
 | `Sources/Egg/Drop.swift` | The window that springs out of the menu bar icon and back. |
 | `Sources/Egg/Art.swift` | The drawings. |
 | `Sources/Egg/Smoke.swift` | The smoke over every screen. |
+| `Sources/Egg/Share.swift` | One egg for several computers, and what they tell each other. |
+| `Sources/Egg/Link.swift` | The app's side of that: the invite, hiding names, the connection. |
+| `Service/` | The service where they meet. Its own package, with links to `Pan`, `Trace` and `Share`. |
 
 ## Commands
 
 - `./build.sh run` builds and opens `build/Brain Fried.app`.
 - `./build.sh dmg` also packs it into `build/BrainFried.dmg`.
 - `swift test` runs the tests.
+- `cd Service && swift build` builds the service. With one running, `EGG_INVITE=… swift test`
+  also tests two computers against it.
 - `./release.sh` signs, notarizes and publishes the version in `App/Info.plist`. It
   needs an Xcode that is signed in to Intellogic's Apple team.
 
@@ -48,4 +54,8 @@ leave it out. The only switch is telling chats and tabs apart, because macOS mak
   "Not now" ends it. Don't say Accessibility in the app.
 - Everything but telling chats and tabs apart works without a macOS permission. The only text
   ever read is the window title of an agent app, and only its hash is kept. Never read a
-  tab's title, an address, a page or a message. No network calls. No dependencies.
+  tab's title, an address, a page or a message. No dependencies in the app.
+- No network calls, except to the service in an invite the person opened and agreed to. What
+  goes there is hidden first (`Invite.hide`), and the service never writes anything down.
+- A step counts here at once, and the service's egg replaces ours when it answers. Offline
+  is not an error: the egg just goes on by itself.

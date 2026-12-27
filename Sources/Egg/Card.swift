@@ -9,6 +9,9 @@ final class Kitchen {
     var pattern = (name: "", detail: "")
     var looks: [String: AppLook] = [:]
     var spots = Spots.State.off
+    var share = Link.State.none
+    /// Other computers that share the egg right now.
+    var others = 0
     /// Agents at work, whether or not anyone is talking to them.
     var working = 0
     /// Something the egg just said, in place of its state.
@@ -33,6 +36,7 @@ struct Card: View {
     let onPoke: () -> Void
     let onSpots: () -> Void
     let onSkip: () -> Void
+    let onShare: () -> Void
     let onQuit: () -> Void
 
     @State private var landed = 0
@@ -134,6 +138,7 @@ struct Card: View {
                 .help("Burnt today")
             }
             Spacer()
+            if kitchen.share != .none { share }
             if kitchen.spots == .on || kitchen.spots == .off && kitchen.trace.shares.contains(where: { kitchen.looks[$0.app]?.hasSpots == true }) { spots }
             Button(action: onQuit) { Image(systemName: "power") }
                 .buttonStyle(RoundButton())
@@ -141,6 +146,24 @@ struct Card: View {
         }
         .padding(12)
         .arrive(isOpen, after: 0.18)
+    }
+
+    /// Only there with an invite, and lit while another computer is.
+    private var share: some View {
+        Button(action: onShare) {
+            Image(systemName: kitchen.share == .lost ? "wifi.slash" : "desktopcomputer")
+                .foregroundStyle(kitchen.share == .on && kitchen.others > 0 ? AnyShapeStyle(.yellow) : AnyShapeStyle(.secondary))
+        }
+        .buttonStyle(RoundButton())
+        .help(shareHelp)
+    }
+
+    private var shareHelp: String {
+        switch kitchen.share {
+        case .none, .off: "Share this egg with your other computers"
+        case .lost: "Can’t reach your other computers"
+        case .on: kitchen.others > 0 ? "Shared with \(kitchen.others) other computer\(kitchen.others == 1 ? "" : "s")" : "No other computer is on"
+        }
     }
 
     /// Says what it does until it is on, then it is only a light.
