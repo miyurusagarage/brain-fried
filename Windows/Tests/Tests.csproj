@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The parts that need no Windows, so they can be checked on a Mac too. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Tests.cs;../Pan.cs;../Trace.cs;../Share.cs;../Json.cs" />
+    <None Include="rules.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

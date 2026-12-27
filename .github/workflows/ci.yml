@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, windows]
 
 permissions:
   contents: read
@@ -28,3 +28,25 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: docker build -f Service/Dockerfile .
+  windows:
+    name: Use the Windows app
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: dotnet run --project Windows/Tests
+      - run: dotnet build Windows -c Release
+      - run: dotnet build Windows/Drive -c Release
+      - name: Click through it
+        shell: powershell
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          & Windows/Drive/bin/Release/net48/Drive.exe Windows/bin/Release/net48/BrainFried.exe pictures
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows
+          path: |
+            pictures
+            Windows/bin/Release/net48/BrainFried.exe
