@@ -7,18 +7,24 @@
   Juggle too many apps and agents, and it fries.
 </p>
 
-An egg sits in your Mac's menu bar. The egg is your attention. There is nothing
+An egg sits in your Mac's menu bar, or by the clock on Windows. The egg is your attention. There is nothing
 to fill in and nothing to manage. It watches how you work, and it cooks.
 
 <p align="center"><img src="App/card.png" width="300" alt="A worried egg in a pan over five flames, above a chart of the last ten minutes"></p>
 
 ## Install
 
+**Mac**, macOS 14 or later
+
 1. Download **BrainFried.dmg** from the [latest release](https://github.com/miyurusagarage/brain-fried/releases/latest).
 2. Open it and drag Brain Fried onto Applications.
 3. Open Brain Fried. The egg is in your menu bar.
 
-It needs macOS 14 or later.
+**Windows**, 10 or 11
+
+1. Download **BrainFried.exe** from the [latest release](https://github.com/miyurusagarage/brain-fried/releases/latest) and put it somewhere it can stay.
+2. Open it. Windows doesn't know it yet, so press **More info**, then **Run anyway**.
+3. The egg is by the clock.
 
 ## What cooks it
 
@@ -50,14 +56,15 @@ ten minutes: tall bars are busy hands, colours are where they were. One long blo
 focus. Confetti is not. Click anywhere else, or press Esc, and it hops back.
 Hold ⌘ and drag to move it along the menu bar.
 
-**Telling chats apart** needs one yes from you. The egg asks the first time you open it:
+**Telling chats apart** needs one yes from you on a Mac, and nothing on Windows. The egg asks the first time you open it:
 press **Turn it on** and it shows you which button to press and which switch to flip. Your
 Mac calls this Accessibility, and says it lets an app "control this computer". The egg only
 looks at which chat is open. A red dot on the egg means it is still waiting for an answer,
 and **Not now** makes it stop asking.
 
 It works in Claude and Codex, and for tabs in Safari, Chrome, Edge, Brave and Vivaldi.
-Without it the egg guesses who you are talking to from which agent wakes up.
+Without it the egg guesses who you are talking to from which agent wakes up. On Windows it also
+tells the tabs of Windows Terminal apart.
 
 ## More than one computer
 
@@ -65,17 +72,18 @@ You have one brain, so your computers can share one egg. Typing on one is not a 
 the other, and when it burns, it burns on all of them.
 
 They meet at a small service that you run yourself: see [Service](Service/README.md). It
-makes a link. Open that link on each Mac, and that is all. Until you do, none of this exists.
+makes a link. Open that link on each computer, Mac or Windows, and that is all. Until you do, none of this exists.
 
 ## Build it
 
-You need Xcode 16 or later.
+For the Mac you need Xcode 16 or later. For Windows you need the .NET SDK, on either system.
 
 ```bash
 ./build.sh run
+dotnet build Windows -c Release
 ```
 
-It is one small native app with no dependencies. A calm egg uses about 0.2% of
+Each is one small native app with no dependencies. A calm egg uses about 0.2% of
 one CPU core.
 
 ## Privacy
@@ -89,6 +97,11 @@ type or what is on screen.
 With Accessibility it also reads the title of the Claude or Codex window, which is the name
 of the open chat. It turns that into a number at once and forgets the name. In a browser it
 sees that the tab changed, and never reads its title, its address or the page.
+
+On Windows it reads which app and window are in front, how many keys and clicks you make, and
+that the tab changed. Windows tells it that a key went down, and it never asks which. It looks at
+the title of the Claude or Codex window in the same way, and at the first character of a terminal's
+title, which is where agents put their mark.
 
 All of that stays in memory. Only today's burnt count, your answer about chats, that the
 egg has said hello, and its place in the menu bar are saved.

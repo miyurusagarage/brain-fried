@@ -29,6 +29,7 @@ it, and sharing the egg, which only shows up for someone who opened an invite.
 | `Sources/Egg/Smoke.swift` | The smoke over every screen. |
 | `Sources/Egg/Share.swift` | One egg for several computers, and what they tell each other. |
 | `Sources/Egg/Link.swift` | The app's side of that: the invite, hiding names, the connection. |
+| `Windows/` | The Windows app, in C#. The same files by the same names, where there is a Mac one. |
 | `Service/` | The service where they meet. Its own package, with links to `Pan`, `Trace` and `Share`. |
 
 ## Commands
@@ -38,12 +39,16 @@ it, and sharing the egg, which only shows up for someone who opened an invite.
 - `swift test` runs the tests.
 - `cd Service && swift build` builds the service. With one running, `EGG_INVITE=… swift test`
   also tests two computers against it.
+- `dotnet build Windows -c Release` builds the Windows app, on a Mac too, and
+  `dotnet run --project Windows/Tests` checks that it cooks exactly like the Mac's.
 - `./release.sh` signs, notarizes and publishes the version in `App/Info.plist`. It
   needs an Xcode that is signed in to Intellogic's Apple team.
 
 ## Conventions
 
-- Rules go in `Pan.swift` with a test.
+- Rules go in `Pan.swift` with a test, and then in `Windows/Pan.cs`. `RECORD=1 swift test` records what
+  the Mac does, and the Windows tests have to repeat it. CI also uses the Windows app on a real
+  desktop (`Windows/Drive`) and keeps the pictures: look at them.
 - **Only hands make heat:** typing in different places and talking to different agents. An
   agent working on its own, or just looking around, never does.
 - **It must cost nothing to leave on.** A calm egg stays under 0.5% of a core. Prefer

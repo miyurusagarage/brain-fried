@@ -5,7 +5,7 @@ code map and conventions; they apply to people too.
 
 ## Set up
 
-You need macOS 14 or later and Xcode 16 or later.
+You need macOS 14 or later and Xcode 16 or later. The Windows app only needs the .NET SDK.
 
 ```bash
 ./build.sh run
@@ -15,6 +15,7 @@ You need macOS 14 or later and Xcode 16 or later.
 
 ```bash
 swift test
+dotnet run --project Windows/Tests
 ```
 
 - **One change per pull request**, with a screenshot if it is visible.

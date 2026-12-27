@@ -175,7 +175,7 @@ static class Drive
     {
         var (wide, high) = (GetSystemMetrics(0), GetSystemMetrics(1));
         using var picture = new Bitmap(wide, high);
-        using (var to = Graphics.FromImage(picture)) to.CopyFromScreen(0, 0, 0, 0, picture.Size, CopyPixelOperation.SourceCopy | CopyPixelOperation.CaptureBlt);
+        using (var to = Graphics.FromImage(picture)) to.CopyFromScreen(0, 0, 0, 0, picture.Size);
         picture.Save(Path.Combine(shots, name + ".png"), ImageFormat.Png);
     }
 
