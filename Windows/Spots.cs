@@ -53,10 +53,10 @@ sealed class Spots
     {
         var title = Title(terminal.Window);
         var colon = title.IndexOf(": ", StringComparison.Ordinal);
-        return IsMark(title, 0) || colon is > 0 and < 24 && IsMark(title, colon + 2);
+        return IsMark(title) || colon is > 0 and < 24 && IsMark(title.Substring(colon + 1).TrimStart());
     }
 
-    static bool IsMark(string title, int at) => at < title.Length && title[at] is >= '\u2720' and <= '\u274b' or >= '\u2800' and <= '\u28ff';
+    static bool IsMark(string title) => title.Length > 0 && title[0] is >= '\u2720' and <= '\u274b' or >= '\u2800' and <= '\u28ff';
 
     static string Title(IntPtr window)
     {

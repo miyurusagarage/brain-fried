@@ -93,17 +93,22 @@ static class Drive
             Thread.Sleep(6000);
             Type(6);
             var chat = service.Last();
+            var title = new StringBuilder(200);
+            Native.GetWindowText(GetForegroundWindow(), title, 200);
             Press(0x54, 0x11, 0x10);
             Thread.Sleep(4000);
             Type(6);
             var shell = service.Last();
-            Console.WriteLine($"  the agent: {Tell(chat)}\n  the shell: {Tell(shell)}");
-            Describe();
+            Console.WriteLine($"  the agent: {Tell(chat)}\n  the shell: {Tell(shell)}\n  its title: {string.Join(" ", title.ToString().Take(20).Select(c => ((int)c).ToString("x")))}");
+            if (!(chat?.Agent < 0)) Describe();
             Check(chat?.Agent < 0, "an agent in the terminal is someone to talk to");
             Check(chat?.Tab != 0 && shell?.Tab != 0 && chat?.Tab != shell?.Tab && chat?.Window == shell?.Window, "a terminal tab is a tab");
             Shoot("3-terminal");
             Check(service.Looks.Sum(l => l.Keys) is >= 50 and <= 75, $"it counts keys: {service.Looks.Sum(l => l.Keys)} of about 60");
             Check(service.Pan.Hops > 2, $"{service.Pan.Hops} switches, heat {service.Pan.Heat:0}");
+
+            service.Cut();
+            Check(Wait(5, () => service.Computers == 0) && Wait(45, () => service.Computers == 1), "it comes back when the line drops");
 
             // The card, and poking.
             Click(Middle(at = Icon()));
@@ -116,7 +121,7 @@ static class Drive
             var box = card!.Current.BoundingRectangle;
             var scale = Native.GetDpiForWindow(new IntPtr(card.Current.NativeWindowHandle)) / 96.0;
             var middle = new Point((int)(box.Left + (44 + 150 - 8) * scale), (int)(box.Top + (44 + 2 + 84) * scale));
-            for (var i = 0; i < 9 && service.Pan.Heat < 60; i++) { Click(middle); Thread.Sleep(300); }
+            for (var i = 0; i < 9 && (i == 0 || service.Pan.Heat < 60); i++) { Click(middle); Thread.Sleep(300); }
             Check(service.Pokes >= 1, $"poking the egg hurts: heat {service.Pan.Heat:0}");
             Thread.Sleep(1500);
             Shoot("5-hot");
@@ -152,7 +157,9 @@ static class Drive
                 ?.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, "Quit"));
             Check(quit != null, "there is a quit button");
             (quit?.GetCurrentPattern(InvokePattern.Pattern) as InvokePattern)?.Invoke();
-            Check(egg.WaitForExit(4000), "and it quits");
+            Check(egg.WaitForExit(4000) && Wait(5, () => service.Computers == 0), "and it quits");
+            egg = Process.Start(app)!;
+            Check(Wait(12, () => service.Computers == 1), "it still shares after a restart");
         }
         catch (Exception error)
         {
@@ -312,6 +319,8 @@ sealed class Service
         Tell().Wait();
     }
 
+    public void Cut() => socket?.Abort();
+
     async Task Serve()
     {
         var invite = Invite.Read($"brainfried://localhost:{Port}/#Brain-Fried_Brain-Fried_Brain-Fried_Brain-F")!;
@@ -333,7 +342,7 @@ sealed class Service
                     await Tell();
                 }
             }
-            catch (WebSocketException) { }
+            catch (Exception error) when (error is WebSocketException or OperationCanceledException or ObjectDisposedException or HttpListenerException) { }
             catch (Exception error) { Problems.Add(error.ToString()); }
             Computers--;
         }
