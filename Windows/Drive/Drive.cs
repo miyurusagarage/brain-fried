@@ -97,6 +97,8 @@ static class Drive
             Thread.Sleep(4000);
             Type(6);
             var shell = service.Last();
+            Console.WriteLine($"  the agent: {Tell(chat)}\n  the shell: {Tell(shell)}");
+            Describe();
             Check(chat?.Agent < 0, "an agent in the terminal is someone to talk to");
             Check(chat?.Tab != 0 && shell?.Tab != 0 && chat?.Tab != shell?.Tab && chat?.Window == shell?.Window, "a terminal tab is a tab");
             Shoot("3-terminal");
@@ -173,13 +175,37 @@ static class Drive
         return at;
     }
 
-    /// Windows gives the place of the arrow for an icon that is behind it.
+    /// Windows gives the place of the arrow for an icon that is behind it, and that has no yolk.
     static bool IsHidden(Native.Rect at)
     {
-        var arrow = AutomationElement.FromPoint(new System.Windows.Point((at.Left + at.Right) / 2.0, (at.Top + at.Bottom) / 2.0));
-        Console.WriteLine($"  by the clock: {arrow.Current.Name}");
-        return !arrow.Current.Name.Contains("juggle") && !arrow.Current.Name.Contains("One thing");
+        using var picture = new Bitmap(at.Width, at.Height);
+        using (var to = Graphics.FromImage(picture)) to.CopyFromScreen(at.Left, at.Top, 0, 0, picture.Size);
+        var yolk = 0;
+        for (var x = 0; x < picture.Width; x++) for (var y = 0; y < picture.Height; y++) if (picture.GetPixel(x, y) is { R: > 200, G: > 130, B: < 110 }) yolk++;
+        return yolk < 10;
     }
+
+    /// What Windows says about the window in front, for when it isn't noticed.
+    static void Describe()
+    {
+        var window = GetForegroundWindow();
+        Native.GetWindowThreadProcessId(window, out var process);
+        var root = Native.GetAncestor(window, 3);
+        Console.WriteLine($"  in front: {Native.ClassOf(window)}, of {Process.GetProcessById(process).ProcessName}, belongs to {Native.ClassOf(root)}");
+        var left = 60;
+        void Tell(AutomationElement element, int depth)
+        {
+            for (var child = TreeWalker.ControlViewWalker.GetFirstChild(element); child != null && left-- > 0 && depth < 9; child = TreeWalker.ControlViewWalker.GetNextSibling(child))
+            {
+                var picked = child.GetCurrentPropertyValue(SelectionItemPattern.IsSelectedProperty);
+                Console.WriteLine($"  {new string(' ', depth * 2)}{child.Current.ControlType.ProgrammaticName} {child.Current.ClassName} {picked}");
+                Tell(child, depth + 1);
+            }
+        }
+        Tell(AutomationElement.FromHandle(window), 1);
+    }
+
+    static string Tell(Place? at) => at is { } place ? $"{place.App} window {place.Window} tab {place.Tab} agent {place.Agent}" : "nowhere";
 
     static Point Middle(Native.Rect at) => new((at.Left + at.Right) / 2, (at.Top + at.Bottom) / 2);
 
@@ -247,6 +273,7 @@ static class Drive
     [DllImport("user32")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32")] static extern IntPtr WindowFromPoint(Point at);
     [DllImport("user32")] static extern int GetSystemMetrics(int index);
+    [DllImport("user32")] static extern IntPtr GetForegroundWindow();
 }
 
 /// Stands in for the service, for one computer.

@@ -20,7 +20,7 @@ sealed class Spots
     static readonly HashSet<string> Chatty = new() { "claude", "codex" };
     // Firefox slows down once anything looks at its tabs, so it is left alone.
     static readonly HashSet<string> Browsers = new() { "chrome", "msedge", "brave", "vivaldi", "chromium" };
-    const double Again = 15;
+    const double Longest = 15;
 
     readonly Dictionary<(int, int), int> chats = new();
     readonly Dictionary<int, int> open = new();
@@ -28,7 +28,7 @@ sealed class Spots
     readonly Dictionary<string, long> numbers = new();
     IntPtr window;
     AutomationElement? strip, tab;
-    double looked = double.NegativeInfinity;
+    double next, wait;
     int isBusy;
 
     public static Kind KindOf(Front app) =>
@@ -47,8 +47,16 @@ sealed class Spots
     }
 
     /// Agents put a mark in front of a terminal's title: ✳ while they wait, dots that turn while
-    /// they work. Only that first character is looked at.
-    public static bool HasAgent(Front terminal) => Title(terminal.Window) is { Length: > 0 } title && title[0] is >= '\u2720' and <= '\u274b' or >= '\u2800' and <= '\u28ff';
+    /// they work. Only that first character is looked at, after the "Administrator: " that Windows
+    /// puts in front of some.
+    public static bool HasAgent(Front terminal)
+    {
+        var title = Title(terminal.Window);
+        var colon = title.IndexOf(": ", StringComparison.Ordinal);
+        return IsMark(title, 0) || colon is > 0 and < 24 && IsMark(title, colon + 2);
+    }
+
+    static bool IsMark(string title, int at) => at < title.Length && title[at] is >= '\u2720' and <= '\u274b' or >= '\u2800' and <= '\u28ff';
 
     static string Title(IntPtr window)
     {
@@ -68,14 +76,16 @@ sealed class Spots
 
     long Find(IntPtr of, double now)
     {
-        if (of != window) (window, strip, tab, looked) = (of, null, null, double.NegativeInfinity);
+        if (of != window) (window, strip, tab, next, wait) = (of, null, null, 0, 1);
         try
         {
             // Usually it is still the same tab, and asking that is quick.
             if (tab != null && IsPicked(tab)) return Number(tab);
-            if (strip == null && now - looked >= Again)
+            // A window that is still opening has no tabs yet, so it soon tries again.
+            if (strip == null && now >= next)
             {
-                looked = now;
+                next = now + wait;
+                wait = Math.Min(Longest, wait * 2);
                 strip = Strip(AutomationElement.FromHandle(of));
             }
             tab = strip?.FindFirst(TreeScope.Descendants, new AndCondition(

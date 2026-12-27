@@ -109,9 +109,14 @@ sealed class App
 
     void Hop(Front app)
     {
+        Go(app);
+        LookAt(app, null);
+    }
+
+    void Go(Front app)
+    {
         front = app;
         paths[app.Name] = app.Path;
-        LookAt(app, null);
     }
 
     /// A key went down or up. A calm egg would only notice in a while, and by then they may be in
@@ -152,6 +157,8 @@ sealed class App
     void Tick()
     {
         var hands = Take();
+        // Windows doesn't always tell when a window that is still opening comes to the front.
+        if (hands != default && senses.Look() is { } now && now.Window != front?.Window) Go(now);
         // Only hands can change the tab, so there is no need to look otherwise.
         if (hands != default && front is { } app) LookAt(app, hands);
         // Moving the mouse is not a step, but it is somebody.
